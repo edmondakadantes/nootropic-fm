@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  Car,
   Clock,
   Cpu,
   Headphones,
@@ -17,7 +16,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   UserCog,
-  Volume2,
   X,
   Zap,
 } from 'lucide-react';
@@ -214,12 +212,7 @@ export function CheckInView({
   const [targetPicked, setTargetPicked] = useState<boolean>(Boolean(initialPreset));
   const [targetError, setTargetError] = useState<string | null>(null);
   const [durationMin, setDurationMin] = useState<number>(initialPreset?.durationMin ?? 20);
-  const [environment, setEnvironment] = useState<SessionEnvironment>(
-    profile?.role === 'driver' ? 'driving' : 'office'
-  );
-  const [device, setDevice] = useState<OutputDevice>(
-    profile?.role === 'driver' ? 'car_audio' : (profile?.defaultDevice ?? 'headphones')
-  );
+  const device: OutputDevice = 'headphones';
 
   // Beat 4: Preferred Music Layer (10 curated studio + infinite AI genres)
   const [genreChoice, setGenreChoice] = useState<MusicGenreChoice>(
@@ -243,15 +236,9 @@ export function CheckInView({
       setDisplayName(profile.displayName ?? '');
       setAgeInput(String(Math.max(18, profile.age)));
       setGender(profile.gender ?? null);
-      setRole(profile.role);
+      setRole(profile.role === 'driver' ? 'knowledge_worker' : profile.role);
       setOccupationLabel(profile.occupationLabel ?? '');
       setResearchConsent(profile.researchConsent);
-      if (profile.role === 'driver') {
-        setEnvironment('driving');
-        setDevice('car_audio');
-      } else {
-        setDevice(profile.defaultDevice);
-      }
       setBeat((prev) => (prev === 1 ? 2 : prev));
     } else if (!profile) {
       setAgeInput('');
@@ -278,13 +265,14 @@ export function CheckInView({
   const parsedAge = ageInput.trim() === '' ? NaN : Number(ageInput);
   const effectiveAge = Number.isFinite(parsedAge) && parsedAge >= 18 && parsedAge <= 95 ? Math.round(parsedAge) : 30;
   const effectiveGender: UserGender = gender ?? 'prefer_not_to_say';
-  const effectiveRole: UserRole = role ?? 'other';
+  const effectiveRole: UserRole = role === 'driver' || !role ? 'other' : role;
+  const drivingInputWarning =
+    /\b(driving|while driving|behind the wheel|car audio|drive to work)\b/i.test(
+      `${introText} ${feelingText} ${goalText}`
+    );
 
-  const isDriving = environment === 'driving';
-
-  const activeMood: FieldMood = isDriving
-    ? 'driving'
-    : targetState === 'calm_reset'
+  const activeMood: FieldMood =
+    targetState === 'calm_reset'
       ? 'calm'
       : targetState === 'deep_flow'
         ? 'flow'
@@ -320,12 +308,8 @@ export function CheckInView({
       setAgeError(null);
     }
     if (parsed.gender) setGender(parsed.gender);
-    if (parsed.role) {
+    if (parsed.role && parsed.role !== 'driver') {
       setRole(parsed.role);
-      if (parsed.role === 'driver') {
-        setEnvironment('driving');
-        setDevice('car_audio');
-      }
     }
     if (parsed.occupationLabel) setOccupationLabel(parsed.occupationLabel);
   };
@@ -338,11 +322,7 @@ export function CheckInView({
       setNeuralCoords({ energy: st.energy, clarity: st.clarity });
     }
     setBaselineScore(st.defaultBaseline);
-    setTargetState(
-      isDriving && (st.suggestedTarget === 'calm_reset' || st.suggestedTarget === 'sleep_winddown')
-        ? 'alert_focus'
-        : st.suggestedTarget
-    );
+    setTargetState(st.suggestedTarget);
   };
 
   const handleCompassCoordsChange = (next: NeuralCoords) => {
@@ -352,11 +332,7 @@ export function CheckInView({
     setSelectedMicroState(closest);
     setCurrentState(closest.coreState);
     setBaselineScore(coordsToBaselineScore(next.energy, next.clarity));
-    setTargetState(
-      isDriving && (closest.suggestedTarget === 'calm_reset' || closest.suggestedTarget === 'sleep_winddown')
-        ? 'alert_focus'
-        : closest.suggestedTarget
-    );
+    setTargetState(closest.suggestedTarget);
   };
 
   const handleFeelingChange = (text: string) => {
@@ -375,17 +351,9 @@ export function CheckInView({
       setNeuralCoords({ energy: fallbackMicro.energy, clarity: fallbackMicro.clarity });
       setBaselineScore(fallbackMicro.defaultBaseline);
       setStateError(null);
-      setTargetState(
-        isDriving && (fallbackMicro.suggestedTarget === 'calm_reset' || fallbackMicro.suggestedTarget === 'sleep_winddown')
-          ? 'alert_focus'
-          : fallbackMicro.suggestedTarget
-      );
+      setTargetState(fallbackMicro.suggestedTarget);
     }
 
-    if (parsed.environment === 'driving') {
-      setEnvironment('driving');
-      setDevice('car_audio');
-    }
     if (parsed.extractedGenre) {
       setGenreChoice(parsed.extractedGenre);
     }
@@ -401,7 +369,7 @@ export function CheckInView({
     const hasExplicitMin = /\b(\d{1,3})\s*(?:minutes|minute|mins|min|m|hours|hour|hrs|hr|h)\b|(?:an?\s+hour)/i.test(
       text
     );
-    const resolved = resolveOpenGoalIntent(text, isDriving);
+    const resolved = resolveOpenGoalIntent(text, false);
     if (resolved) {
       setOpenGoalIntent(resolved);
       setSelectedGoalSlug(resolved.slug);
@@ -416,12 +384,6 @@ export function CheckInView({
       setTargetPicked(true);
       setTargetError(null);
       if (hasExplicitMin) setDurationMin(parsed.durationMin);
-    }
-    if (parsed.environment === 'driving') {
-      setEnvironment('driving');
-      setDevice('car_audio');
-    } else if (parsed.device !== device && /\b(headphones|earbuds|speakers|car)\b/i.test(text)) {
-      setDevice(parsed.device);
     }
     if (parsed.extractedGenre) {
       setGenreChoice(parsed.extractedGenre);
@@ -487,11 +449,11 @@ export function CheckInView({
         displayName: displayName.trim() || undefined,
         age: Math.max(18, Math.min(95, effectiveAge || parsedBase.age)),
         gender: effectiveGender,
-        role: isDriving && effectiveRole === 'knowledge_worker' ? 'driver' : effectiveRole,
+        role: effectiveRole,
         occupationLabel: occupationLabel.trim() || undefined,
         texturePref: parsedBase.texturePref,
         noiseSensitivity,
-        defaultDevice: isDriving ? 'car_audio' : device,
+        defaultDevice: device,
         primaryChallenge: 'distraction',
         researchConsent: true,
       }).catch(() => {});
@@ -508,18 +470,6 @@ export function CheckInView({
     setBeat(3);
   };
 
-  const handleSelectDevice = (nextDevice: OutputDevice) => {
-    setDevice(nextDevice);
-    if (nextDevice === 'car_audio') {
-      setEnvironment('driving');
-      if (targetState === 'sleep_winddown' || targetState === 'calm_reset') {
-        setTargetState('alert_focus');
-      }
-    } else if (environment === 'driving') {
-      setEnvironment(role === 'student' ? 'study' : 'office');
-    }
-  };
-
   const handleLaunch = async (genreOverride?: MusicGenreChoice) => {
     const activeGenreChoice = genreOverride ?? genreChoice;
     if (researchConsent && !onboardingComplete && Number.isFinite(parsedAge) && (parsedAge < 18 || parsedAge > 95)) {
@@ -533,19 +483,14 @@ export function CheckInView({
 
     setStarting(true);
     try {
-      const effectiveTarget: TargetState =
-        isDriving && (targetState === 'sleep_winddown' || targetState === 'calm_reset')
-          ? 'alert_focus'
-          : targetState;
-      const effectiveDevice: OutputDevice = isDriving ? 'car_audio' : device;
+      const effectiveTarget: TargetState = targetState;
+      const effectiveDevice: OutputDevice = 'headphones';
       const effectiveEnv: SessionEnvironment =
-        isDriving
-          ? 'driving'
-          : effectiveTarget === 'sleep_winddown' || effectiveTarget === 'calm_reset'
-            ? 'home_relax'
-            : effectiveRole === 'student'
-              ? 'study'
-              : 'office';
+        effectiveTarget === 'sleep_winddown' || effectiveTarget === 'calm_reset'
+          ? 'home_relax'
+          : effectiveRole === 'student'
+            ? 'study'
+            : 'office';
       const ephemeralMode = !researchConsent;
 
       const combinedRaw = [
@@ -563,7 +508,7 @@ export function CheckInView({
         displayName: displayName.trim() || undefined,
         age: Math.max(18, Math.min(95, effectiveAge || parsedBase.age)),
         gender: effectiveGender,
-        role: isDriving && effectiveRole === 'knowledge_worker' ? 'driver' : effectiveRole,
+        role: effectiveRole,
         occupationLabel: occupationLabel.trim() || undefined,
         texturePref: profile?.texturePref ?? parsedBase.texturePref,
         noiseSensitivity,
@@ -604,10 +549,7 @@ export function CheckInView({
         customGoalSlug: effectiveCustomGoalSlug,
         customGoalLabel: effectiveCustomGoalLabel,
         environment: effectiveEnv,
-        device:
-          activeGenreChoice === 'nootropic_trance' && !isDriving
-            ? 'headphones'
-            : effectiveDevice,
+        device: effectiveDevice,
         durationMin,
         ageOverride: effectiveAge,
         requestedGenre: activeGenreChoice,
@@ -653,26 +595,40 @@ export function CheckInView({
       </div>
 
       {/* Explicit Platform Acoustic Law: Engineered Exclusively for In-Ear Buds + Sound Systems Lab */}
-      {!isDriving && (
-        <div className="animate-rise flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/[0.07] px-3.5 py-2 text-[11px] text-[#D4D4CE]">
-          <span className="inline-flex items-center gap-2">
-            <Headphones className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
-            <span>
-              <strong className="uppercase tracking-wider text-[#34D399]">
-                Engineered Exclusively for In-Ear Buds:
-              </strong>{' '}
-              Seal both earbuds for 100% dichotic L/R phase-lock &amp; zero room crosstalk.
-            </span>
+      <div className="animate-rise flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/[0.07] px-3.5 py-2 text-[11px] text-[#D4D4CE]">
+        <span className="inline-flex items-center gap-2">
+          <Headphones className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+          <span>
+            <strong className="uppercase tracking-wider text-[#34D399]">
+              Engineered Exclusively for In-Ear Buds:
+            </strong>{' '}
+            Stationary headphones required · Never use while driving.
           </span>
-          {onOpenSoundSystems && (
-            <button
-              type="button"
-              onClick={onOpenSoundSystems}
-              className="shrink-0 rounded-md border border-emerald-400/35 bg-[#0B0C0E] px-2.5 py-1 font-mono-tech text-[10px] font-semibold text-[#34D399] transition hover:border-emerald-400/70 hover:text-[#F3F1EC]"
-            >
-              Sound Systems · Earbuds 01 →
-            </button>
-          )}
+        </span>
+        {onOpenSoundSystems && (
+          <button
+            type="button"
+            onClick={onOpenSoundSystems}
+            className="shrink-0 rounded-md border border-emerald-400/35 bg-[#0B0C0E] px-2.5 py-1 font-mono-tech text-[10px] font-semibold text-[#34D399] transition hover:border-emerald-400/70 hover:text-[#F3F1EC]"
+          >
+            Sound Systems · Earbuds 01 →
+          </button>
+        )}
+      </div>
+
+      {drivingInputWarning && (
+        <div
+          data-testid="driving-safety-warning"
+          className="animate-rise flex w-full items-start gap-2.5 rounded-xl border border-amber-400/55 bg-amber-500/12 px-3.5 py-2.5 text-xs text-amber-100"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <span>
+            <strong className="text-amber-200">
+              Headphones Only — Never Use While Driving:
+            </strong>{' '}
+            nootropic.fm works exclusively in stationary sessions with in-ear earbuds or sealed
+            headphones. Please do not run brainwave sessions behind the wheel.
+          </span>
         </div>
       )}
 
@@ -1150,30 +1106,25 @@ export function CheckInView({
               What best describes your day? <span className="text-[#34D399]">(required)</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              {(Object.keys(ROLE_SHORT_LABELS) as UserRole[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => {
-                    setRole(r);
-                    setAgeError(null);
-                    if (r === 'driver') {
-                      setEnvironment('driving');
-                      setDevice('car_audio');
-                    } else if (environment === 'driving') {
-                      setEnvironment(r === 'student' ? 'study' : 'office');
-                      setDevice('headphones');
-                    }
-                  }}
-                  className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
-                    role === r
-                      ? 'border-emerald-400/60 bg-emerald-400/12 text-[#F3F1EC]'
-                      : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/20 hover:text-[#F3F1EC]'
-                  }`}
-                >
-                  {ROLE_SHORT_LABELS[r]}
-                </button>
-              ))}
+              {(Object.keys(ROLE_SHORT_LABELS) as UserRole[])
+                .filter((r) => r !== 'driver')
+                .map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => {
+                      setRole(r);
+                      setAgeError(null);
+                    }}
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+                      role === r
+                        ? 'border-emerald-400/60 bg-emerald-400/12 text-[#F3F1EC]'
+                        : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/20 hover:text-[#F3F1EC]'
+                    }`}
+                  >
+                    {ROLE_SHORT_LABELS[r]}
+                  </button>
+                ))}
             </div>
 
             {role === 'other' ? (
@@ -1201,17 +1152,15 @@ export function CheckInView({
                 value={occupationLabel}
                 onChange={(e) => setOccupationLabel(e.target.value)}
                 placeholder={`Optional exact title (e.g. ${
-                  role === 'driver'
-                    ? 'Minibus Driver, Trucker'
-                    : role === 'student'
-                      ? 'Medical Student, PhD'
-                      : role === 'creative'
-                        ? 'Product Designer, Writer'
-                        : role === 'entrepreneur'
-                          ? 'SaaS Founder, Operations Lead'
-                          : role === 'knowledge_worker'
-                            ? 'Software Programmer, Data Analyst'
-                            : 'Engineer, Designer, Doctor, Student'
+                  role === 'student'
+                    ? 'Medical Student, PhD'
+                    : role === 'creative'
+                      ? 'Product Designer, Writer'
+                      : role === 'entrepreneur'
+                        ? 'SaaS Founder, Operations Lead'
+                        : role === 'knowledge_worker'
+                          ? 'Software Programmer, Data Analyst'
+                          : 'Engineer, Designer, Doctor, Student'
                 })`}
                 className="w-full rounded-xl border border-white/[0.08] bg-[#0B0C0E] px-3 py-2 text-[11px] text-[#D4D4CE] placeholder-[#5F605C] focus:border-emerald-400/60 focus:outline-none"
               />
@@ -1395,7 +1344,7 @@ export function CheckInView({
                     microStateId: activeMicro.id,
                     targetState,
                     targetHz: previewTargetHz,
-                    safetyMode: isDriving,
+                    safetyMode: false,
                   })
                 : undefined;
             const tierInfo = targetPicked
@@ -1403,7 +1352,7 @@ export function CheckInView({
                   currentState: activeMicro.coreState,
                   microStateId: activeMicro.id,
                   targetState,
-                  safetyMode: isDriving,
+                  safetyMode: false,
                   noiseSensitivity,
                   preferredModMult: profile?.preferredModMult,
                 })
@@ -1507,9 +1456,6 @@ export function CheckInView({
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {CURATED_GOAL_PRESETS.map((card) => {
-                const disabledForDriving =
-                  isDriving &&
-                  (card.coreTarget === 'sleep_winddown' || card.coreTarget === 'calm_reset');
                 const active =
                   targetPicked &&
                   !openGoalIntent?.isOpenCustomTopic &&
@@ -1518,7 +1464,6 @@ export function CheckInView({
                   <button
                     key={card.slug}
                     type="button"
-                    disabled={disabledForDriving}
                     onClick={() => {
                       setGoalText('');
                       setOpenGoalIntent(null);
@@ -1578,85 +1523,20 @@ export function CheckInView({
               <div className="flex items-center justify-between text-[11px] font-medium text-[#A3A39E]">
                 <span>Listening Hardware</span>
                 <span className="font-mono-tech text-[9.5px] font-semibold uppercase tracking-wider text-[#34D399]">
-                  Earbuds Required
+                  Stationary Only
                 </span>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleSelectDevice('headphones')}
-                  className={`flex flex-col items-center gap-0.5 rounded-lg border py-2 text-[11px] font-semibold transition ${
-                    device === 'headphones' && !isDriving
-                      ? 'border-emerald-400/70 bg-emerald-400/15 text-[#F3F1EC]'
-                      : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/25'
-                  }`}
-                >
-                  <Headphones className="h-3.5 w-3.5 text-[#34D399]" />
-                  <span>In-Ear Buds</span>
-                  <span className="font-mono-tech text-[8.5px] text-[#34D399]">100% Lock</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDevice('speakers')}
-                  className={`flex flex-col items-center gap-0.5 rounded-lg border py-2 text-[11px] font-medium transition ${
-                    device === 'speakers' && !isDriving
-                      ? 'border-amber-400/65 bg-amber-500/12 text-amber-200'
-                      : 'border-white/[0.08] bg-[#131417] text-[#8E8E88] hover:border-white/25'
-                  }`}
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  <span>Speakers</span>
-                  <span className="font-mono-tech text-[8.5px] text-amber-300/80">Degraded</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSelectDevice('car_audio')}
-                  className={`flex flex-col items-center gap-0.5 rounded-lg border py-2 text-[11px] font-medium transition ${
-                    isDriving
-                      ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
-                      : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/25'
-                  }`}
-                >
-                  <Car className="h-3.5 w-3.5" />
-                  <span>Car Safety</span>
-                  <span className="font-mono-tech text-[8.5px] text-[#8E8E88]">Road Safe</span>
-                </button>
+              <div className="flex items-center justify-between gap-2.5 rounded-lg border border-emerald-400/55 bg-emerald-400/12 px-3 py-2 text-[11px]">
+                <span className="inline-flex items-center gap-2 font-semibold text-[#F3F1EC]">
+                  <Headphones className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                  <span>{DEVICE_LABELS.headphones} &amp; Sealed Headphones Only</span>
+                </span>
+                <span className="font-mono-tech text-[8.5px] font-semibold text-[#34D399]">
+                  100% Lock · No Driving
+                </span>
               </div>
             </div>
           </div>
-
-          {device === 'speakers' && !isDriving && (
-            <div className="animate-step flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-400/45 bg-amber-500/10 p-3 text-xs text-amber-100">
-              <div className="flex items-start gap-2.5 max-w-lg">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                <span>
-                  <strong className="text-amber-200">
-                    Acoustic Crosstalk Warning — In-Ear Buds Strongly Required:
-                  </strong>{' '}
-                  Open speakers leak Left/Right channels across the room (~0.3 ms delay), canceling
-                  brainstem dichotic phase-locking and weakening neural entrainment by &gt;60%.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleSelectDevice('headphones')}
-                className="shrink-0 rounded-lg border border-emerald-400/50 bg-[#0B0C0E] px-3 py-1.5 font-mono-tech text-[10.5px] font-semibold text-[#34D399] transition hover:border-emerald-400"
-              >
-                Switch to In-Ear Buds
-              </button>
-            </div>
-          )}
-
-          {isDriving && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">
-              <Car className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-              <span>
-                <strong className="text-amber-200">Driving Safety Mode active:</strong> Traffic
-                sirens &amp; horns (800–3500 Hz) stay completely open, and anti-monotony pulse is
-                enabled.
-              </span>
-            </div>
-          )}
 
           <div className="flex items-center gap-2.5">
             <button
@@ -1695,9 +1575,6 @@ export function CheckInView({
           <div
             onClick={() => {
               setGenreChoice('nootropic_trance');
-              if (!isDriving && device === 'speakers') {
-                setDevice('headphones');
-              }
             }}
             role="button"
             tabIndex={0}
@@ -1705,7 +1582,6 @@ export function CheckInView({
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 setGenreChoice('nootropic_trance');
-                if (!isDriving && device === 'speakers') setDevice('headphones');
               }
             }}
             className={`cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all space-y-3 ${
@@ -1744,7 +1620,6 @@ export function CheckInView({
                 onClick={(e) => {
                   e.stopPropagation();
                   setGenreChoice('nootropic_trance');
-                  if (!isDriving && device === 'speakers') setDevice('headphones');
                   void handleLaunch('nootropic_trance');
                 }}
                 className="btn-aurora inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
@@ -1870,13 +1745,6 @@ export function CheckInView({
               <ArrowRight className="h-4 w-4 shrink-0" />
             </button>
           </div>
-
-          {isDriving && (
-            <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#8E8E88]">
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-400/70" />
-              Start before driving. Audio supports focus but never replaces rest.
-            </p>
-          )}
         </div>
       )}
     </div>

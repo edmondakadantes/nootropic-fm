@@ -655,14 +655,18 @@ test('Headless Edge: Daylight/Night segmented switch, persistence across reload,
     await assertDaylightLayoutAndSurfaces('Daylight PlayerView Tier-1 1440px', 1440);
     await saveDaylightShot('daylight_player_t1_1440.png');
 
-    // Tier-1 Calm Cockpit starts with isLabOpen=false (0 active canvases) -> expand Tier-2 Lab Drawer
+    // Live Oscilloscope + Spectrum Analyzer + Acoustic Modifiers render immediately above/beside cockpit (no dropdown click needed)
+    await waitUntil(`document.querySelectorAll('main canvas').length >= 2`, 4000, 'Direct Live Player Canvases');
     assert.equal(
-      await evalJs(`document.querySelectorAll('main canvas').length`),
-      0,
-      'Tier-1 Calm Cockpit must mount 0 GPU canvases until Lab Drawer opens'
+      await evalJs(`(() => {
+        const txt = document.body.innerText || '';
+        return txt.includes('Isolate Pure Wave') && txt.includes('Acoustic Modifiers');
+      })()`),
+      true,
+      'PlayerView must display Isolate Pure Wave and Acoustic Modifiers immediately without opening Benchmarks Drawer'
     );
     await evalJs(`document.querySelector('[data-testid="toggle-lab-drawer"]')?.click()`);
-    await waitUntil(`document.querySelectorAll('main canvas').length >= 2`, 4000, 'Tier-2 Lab Drawer Canvases');
+    await waitUntil(`Boolean(document.querySelector('[data-testid="tier2-lab-drawer"]'))`, 4000, 'Benchmarks & Earbud Seal Drawer');
     await new Promise((r) => setTimeout(r, 250));
     await assertContrastClean('Daylight PlayerView Tier-2 1440px');
     await assertDaylightLayoutAndSurfaces('Daylight PlayerView Tier-2 1440px', 1440);

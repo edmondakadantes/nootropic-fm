@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  Car,
   Compass,
   FlaskConical,
   Headphones,
@@ -235,28 +234,6 @@ export function StudioHomeView({
     onLaunchRecommendation(rec);
   };
 
-  const launchDrivingSafe = () => {
-    primeGestureAudioContext();
-    const rec = buildStateGoalQuickRecommendation('distracted', 'alert_focus', profile);
-    rec.plannedDurationMin = 25;
-    rec.device = 'car_audio';
-    rec.environment = 'driving';
-    rec.safetyMode = true;
-    rec.safetyWarnings = [
-      'Driving Safety Mode: >=14 Hz alert range locked, open 800-3500 Hz traffic cues preserved.',
-    ];
-    rec.params = {
-      ...rec.params,
-      modulationHz: Math.max(14, rec.params.modulationHz),
-      speakerSafeEQ: true,
-      stereoAmSpread: false,
-      antiMonotonyCycleMin: 5,
-      noiseLevel: Math.min(rec.params.noiseLevel, 0.06),
-    };
-    rec.ephemeralMode = privacy.ephemeralMode;
-    onLaunchRecommendation(rec);
-  };
-
   const launchPinnedProtocol = (entry: PinnedStudyProtocol) => {
     primeGestureAudioContext();
     const rec = structuredClone(entry.recommendationTemplate);
@@ -273,7 +250,7 @@ export function StudioHomeView({
           <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
           <span>
             <strong className="text-[#34D399]">48 kHz Psychoacoustic Wellness (18+)</strong> ·{' '}
-            {privacy.statusLabel} · Best with sealed In-Ear Buds
+            {privacy.statusLabel} · In-Ear Buds &amp; Sealed Headphones Only · Not for Driving
           </span>
         </span>
         <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] text-[#34D399]">
@@ -486,17 +463,20 @@ export function StudioHomeView({
 
             <button
               type="button"
-              onClick={launchDrivingSafe}
-              className="glass-card flex items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/[0.06] p-4 text-left transition hover:border-amber-400/65"
+              data-testid="earbuds-only-card"
+              onClick={onOpenHugginsCheck}
+              className="glass-card flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-500/[0.06] p-4 text-left transition hover:border-emerald-400/65"
             >
               <div className="space-y-0.5">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F3F1EC]">
-                  <Car className="h-4 w-4 text-amber-300" />
-                  <span>Driving Mode</span>
+                  <Headphones className="h-4 w-4 text-[#34D399]" />
+                  <span>In-Ear Buds Only</span>
                 </div>
-                <p className="text-[11px] text-[#A3A39E]">Road-safe ≥14 Hz alerts</p>
+                <p className="text-[11px] text-[#A3A39E]">
+                  Headphones required · Never use while driving
+                </p>
               </div>
-              <Play className="h-4 w-4 shrink-0 text-amber-300" />
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#34D399]" />
             </button>
           </div>
         </div>
@@ -564,7 +544,7 @@ export function StudioHomeView({
             </div>
           </div>
 
-          {/* Block 2: Signature 6x40 Hz + Driving Mode */}
+          {/* Block 2: Signature 6x40 Hz + Headphones-Only Indicator */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <button
               type="button"
@@ -588,17 +568,20 @@ export function StudioHomeView({
 
             <button
               type="button"
-              onClick={launchDrivingSafe}
-              className="flex items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/[0.07] p-4 text-left transition hover:border-amber-400/65"
+              data-testid="earbuds-only-card"
+              onClick={onOpenHugginsCheck}
+              className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/35 bg-emerald-500/[0.06] p-4 text-left transition hover:border-emerald-400/65"
             >
               <div className="space-y-0.5">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#F3F1EC]">
-                  <Car className="h-4 w-4 text-amber-300" />
-                  <span>Driving Mode</span>
+                  <Headphones className="h-4 w-4 text-[#34D399]" />
+                  <span>In-Ear Buds Only</span>
                 </div>
-                <p className="text-[11px] text-[#A3A39E]">≥14 Hz road-safe alerts</p>
+                <p className="text-[11px] text-[#A3A39E]">
+                  Headphones required · Not for driving
+                </p>
               </div>
-              <Play className="h-4 w-4 text-amber-300" />
+              <ArrowRight className="h-4 w-4 shrink-0 text-[#34D399]" />
             </button>
           </div>
 

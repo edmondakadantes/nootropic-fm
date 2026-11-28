@@ -1060,6 +1060,11 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       return labels.filter(l => txt.includes(l)).length;
     })()`);
     assert.equal(dayOneCount375, 4, 'StudioHomeView Day-1 must expose all 4 instant goal cards');
+    const earbudsOnlyOk = await evalJs(`(() => {
+      const txt = document.body.innerText || '';
+      return !txt.includes('Driving Mode') && Boolean(document.querySelector('[data-testid="earbuds-only-card"]'));
+    })()`);
+    assert.equal(earbudsOnlyOk, true, 'StudioHomeView must remove Driving Mode and display In-Ear Buds Only card');
     await assertNoOverflowAndClippedHeader('StudioHomeView 375px', 375);
     await assertContrastWcag('StudioHomeView 375px');
 
@@ -1117,8 +1122,13 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     await assertNoOverflowAndClippedHeader('Studio PlayerView Tier-1 375px', 375);
     await assertContrastWcag('Studio PlayerView Tier-1 375px');
 
-    // Verify Tier-1 defaults to isLabOpen=false (0 canvases), then expand Tier-2 Lab Drawer
-    assert.equal(await evalJs(`document.querySelectorAll('main canvas').length`), 0, 'Tier-1 must hide GPU canvases by default');
+    // Verify live Oscilloscope + Spectrum Analyzer + Acoustic Modifiers mount immediately (no Lab Drawer click needed)
+    await waitUntil(`document.querySelectorAll('main canvas').length >= 2`, 4000, 'Direct Live Player Canvases');
+    const directUiOk = await evalJs(`(() => {
+      const txt = document.body.innerText || '';
+      return txt.includes('Isolate Pure Wave') && txt.includes('Acoustic Modifiers');
+    })()`);
+    assert.equal(directUiOk, true, 'PlayerView must render LiveEnvelopeProof and Acoustic Modifiers immediately without opening Lab Drawer');
     await evalJs(`document.querySelector('[data-testid="toggle-lab-drawer"]')?.click()`);
     await waitUntil(`Boolean(Array.from(document.querySelectorAll('button')).find(b => /Run PVT/i.test(b.textContent || '')))`, 4000, 'Tier-2 Lab Drawer expanded');
     await assertNoOverflowAndClippedHeader('Studio PlayerView Tier-2 375px', 375);

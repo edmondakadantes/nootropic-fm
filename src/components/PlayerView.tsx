@@ -412,7 +412,7 @@ export function PlayerView({
   const [selectedVoiceId, setSelectedVoiceId] = useState<string | null>(() => readSavedVoiceId());
   const [voiceSpeaking, setVoiceSpeaking] = useState(false);
   const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
-  const [activeDevice, setActiveDevice] = useState<OutputDevice>(recommendation.device);
+  const [activeDevice, setActiveDevice] = useState<OutputDevice>('headphones');
 
   const effectiveFreeLimitSec = FREE_PREVIEW_LIMIT_SEC + shareBonusSec;
   const remainingFreeSec = Math.max(0, effectiveFreeLimitSec - dailyFreeUsedSec);
@@ -658,7 +658,7 @@ export function PlayerView({
     voiceOutroSentRef.current = false;
     setVoiceSpeaking(false);
     setVoiceTranscript(null);
-    setActiveDevice(recommendation.device);
+    setActiveDevice('headphones');
     lastBleBiomarkerSaveMsRef.current = 0;
     elapsedRef.current = 0;
     activeElapsedMsRef.current = 0;
@@ -1603,7 +1603,7 @@ export function PlayerView({
       return;
     }
     if (claimProfession.trim().length < 2) {
-      setClaimError('Enter your profession (e.g. Doctor, Programmer, Student, Driver).');
+      setClaimError('Enter your profession (e.g. Doctor, Programmer, Student, Researcher).');
       return;
     }
     setClaimingProfile(true);
@@ -1813,7 +1813,7 @@ export function PlayerView({
       className={
         minimized
           ? 'hidden'
-          : `mx-auto w-full ${isLabOpen ? 'max-w-6xl' : 'max-w-2xl'} space-y-4`
+          : 'mx-auto w-full max-w-6xl space-y-4'
       }
     >
       {recommendation.safetyMode ? (
@@ -1822,11 +1822,11 @@ export function PlayerView({
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
             <div className="space-y-0.5 text-xs text-amber-100">
               <div className="font-semibold uppercase tracking-wide text-amber-300">
-                Driving Safety Mode Active
+                Stationary Headphones Only — Never Use While Driving
               </div>
-              {recommendation.safetyWarnings[0] && (
-                <p className="leading-relaxed text-amber-100/90">{recommendation.safetyWarnings[0]}</p>
-              )}
+              <p className="leading-relaxed text-amber-100/90">
+                nootropic.fm works exclusively with in-ear earbuds or sealed headphones during stationary sessions.
+              </p>
             </div>
           </div>
         </div>
@@ -1942,23 +1942,16 @@ export function PlayerView({
         </div>
       )}
 
-      {/* RESPONSIVE TWO-TIER STUDIO WORKSPACE */}
-      <div
-        className={
-          isLabOpen
-            ? 'grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start'
-            : 'space-y-4'
-        }
-      >
+      {/* RESPONSIVE TWO-COLUMN STUDIO WORKSPACE */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
         {/* =============================================================== */}
-        {/* TIER 1: CALM INSTRUMENT COCKPIT (Always Visible in Zen Focus)   */}
+        {/* LEFT COLUMN: TIER 1 INSTRUMENT COCKPIT + BENCHMARK DRAWER       */}
         {/* =============================================================== */}
-        <div
-          data-testid="tier1-calm-cockpit"
-          className={`animate-rise glass-stage rounded-2xl p-4 sm:p-6 space-y-5 ${
-            isLabOpen ? 'xl:col-span-6' : ''
-          }`}
-        >
+        <div className="space-y-4 xl:col-span-6">
+          <div
+            data-testid="tier1-calm-cockpit"
+            className="animate-rise glass-stage rounded-2xl p-4 sm:p-6 space-y-5"
+          >
           {/* Zen Cockpit Header: Minimize · InlineProtocolPill · End */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             {onMinimize ? (
@@ -2292,7 +2285,7 @@ export function PlayerView({
             )}
           </div>
 
-          {/* Tier-2 Lab & Telemetry Toggle Handle */}
+          {/* Optional Benchmarks & Earbud Seal Toggle Handle */}
           <button
             type="button"
             data-testid="toggle-lab-drawer"
@@ -2306,15 +2299,7 @@ export function PlayerView({
           >
             <span className="inline-flex items-center gap-2">
               <Sliders className="h-4 w-4 text-[#34D399]" />
-              <span>
-                Lab &amp; Telemetry ·{' '}
-                {layerMonitor === 'music_only'
-                  ? 'Plain Music'
-                  : layerMonitor === 'science_only'
-                    ? 'Science Only'
-                    : 'Nootropic Mix'}{' '}
-                · 48 kHz
-              </span>
+              <span>Benchmarks &amp; Earbud Seal · 600 Hz &amp; PVT</span>
               {showPvtLabBadge && !isLabOpen && (
                 <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono-tech text-[9.5px] font-bold text-[#34D399]">
                   Measure PVT
@@ -2327,215 +2312,14 @@ export function PlayerView({
               <ChevronUp className="h-4 w-4 text-[#34D399]" />
             )}
           </button>
-        </div>
+          </div>
 
-        {/* =============================================================== */}
-        {/* TIER 2: EXPANDABLE LAB & TELEMETRY DRAWER                       */}
-        {/* Renders oscilloscope canvases ONLY when open & not minimized    */}
-        {/* =============================================================== */}
-        {isLabOpen && (
-          <div
-            data-testid="tier2-lab-drawer"
-            className="animate-step glass-card rounded-2xl p-4 sm:p-5 space-y-4 xl:col-span-6"
-          >
-            {/* 1) 3-Way A/B/C Audio Layer Monitor */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0E] p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px]">
-                <span className="uppercase tracking-[0.14em] text-[#8E8E88]">
-                  Audio Layer Monitor · A/B Compare
-                </span>
-                <span className="text-[#34D399]">
-                  {layerMonitor === 'full_mix'
-                    ? 'Layer 1 + 2 Active'
-                    : layerMonitor === 'science_only'
-                      ? `Isolating ${telemetry.currentModHz} Hz Wave`
-                      : 'Science Bypassed (Plain Music)'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    {
-                      mode: 'full_mix' as const,
-                      title: 'Nootropic Mix',
-                      sub: 'Layer 1 + 2',
-                      activeCls: 'border-emerald-400/55 bg-emerald-500/[0.10] text-[#F3F1EC]',
-                    },
-                    {
-                      mode: 'science_only' as const,
-                      title: 'Science Only',
-                      sub: `${telemetry.currentModHz} Hz Wave`,
-                      activeCls: 'border-amber-400/60 bg-amber-400/[0.12] text-[#F3F1EC]',
-                    },
-                    {
-                      mode: 'music_only' as const,
-                      title: 'Plain Music',
-                      sub: 'Layer 2 · Raw',
-                      activeCls:
-                        themeMode === 'daylight'
-                          ? 'border-slate-900 bg-[#22252A] text-[#F3F1EC]'
-                          : 'border-white/35 bg-[#191C22] text-[#F3F1EC]',
-                    },
-                  ]
-                ).map((opt) => {
-                  const active = layerMonitor === opt.mode;
-                  return (
-                    <button
-                      key={opt.mode}
-                      type="button"
-                      onClick={() => void handleLayerMonitorChange(opt.mode)}
-                      className={`rounded-lg border px-2.5 py-2 text-left transition-all ${
-                        active
-                          ? opt.activeCls
-                          : 'border-white/[0.08] bg-[#121418] text-[#9E9E98] hover:border-white/20 hover:text-[#F3F1EC]'
-                      }`}
-                    >
-                      <div className="truncate text-[11px] font-semibold leading-tight">
-                        {opt.title}
-                      </div>
-                      <div className="mt-0.5 truncate font-mono-tech text-[9px] text-[#A3A39E]">
-                        {opt.sub}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2) Live Oscilloscope Y(t) / X/Y Lissajous + 36-Band Spectrum */}
-            {!minimized && (
-              <>
-                <LiveEnvelopeProof
-                  engine={engineRef.current}
-                  isPlaying={isPlaying}
-                  entrainmentType={telemetry.entrainmentType}
-                  frequencyHz={telemetry.currentModHz}
-                  depth={telemetry.currentModDepth}
-                  carrierLabel={activeSourceShort}
-                  tuningA4Hz={telemetry.tuningA4Hz}
-                  layerMode={layerMonitor}
-                  isPureWave={layerMonitor === 'science_only'}
-                  themeMode={themeMode}
-                  onTogglePureWave={() =>
-                    void handleLayerMonitorChange(
-                      layerMonitor === 'science_only' ? 'full_mix' : 'science_only'
-                    )
-                  }
-                />
-                <NeuralVisualizer
-                  engine={engineRef.current}
-                  isPlaying={isPlaying}
-                  safetyMode={recommendation.safetyMode}
-                  modulationHz={telemetry.currentModHz}
-                  themeMode={themeMode}
-                />
-              </>
-            )}
-
-            {/* 3) Live Sound Modifiers: Balance + Rain Overlay + 432 Hz + Live Synth */}
-            <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3F1EC]">
-                  <Sliders className="h-3.5 w-3.5 text-[#34D399]" />
-                  Acoustic Modifiers
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => tweakIntensity(-0.15)}
-                    className="subtle-chip rounded-lg px-2.5 py-1 text-[11px] font-medium"
-                  >
-                    Calmer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => tweakIntensity(0.15)}
-                    className="subtle-chip rounded-lg px-2.5 py-1 text-[11px] font-medium"
-                  >
-                    More drive
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleCarrierSwitch(
-                        carrierMode === 'generative_live' ? 'studio_library' : 'generative_live'
-                      )
-                    }
-                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                      carrierMode === 'generative_live'
-                        ? 'border-emerald-400/55 bg-emerald-400/12 text-[#34D399]'
-                        : 'border-white/10 bg-[#14161A] text-[#A3A39E] hover:text-[#F3F1EC]'
-                    }`}
-                  >
-                    {carrierMode === 'generative_live' ? '✓ Live Synth' : 'Live Synth'}
-                  </button>
-                </div>
-              </div>
-
-              {/* Rain Layer Fader + 432 Hz Tuning */}
-              <div className="grid grid-cols-1 gap-3 border-t border-white/[0.06] pt-2.5 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-[#D4D4CE]">
-                      <CloudRain className="h-3.5 w-3.5 text-[#34D399]" />
-                      Rain Overlay
-                    </span>
-                    <div className="flex items-center gap-2 font-mono-tech text-[10px] text-[#34D399]">
-                      <span>{rainOverlayPct === null ? 'Auto' : `${rainOverlayPct}%`}</span>
-                      {rainOverlayPct !== null && (
-                        <button
-                          type="button"
-                          onClick={() => handleRainOverlayChange(null)}
-                          className="text-[#8E8E88] hover:text-[#F3F1EC]"
-                        >
-                          Reset
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label="Rain Layer Volume"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={rainOverlayPct ?? (genre === 'nature_rain' ? 70 : 0)}
-                    onChange={(e) => handleRainOverlayChange(Number(e.target.value))}
-                    className="w-full"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#131518] px-3 py-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-semibold text-[#F3F1EC]">432 Hz Tuning</div>
-                    <div className="truncate font-mono-tech text-[10px] text-[#8E8E88]">
-                      Active: A={telemetry.tuningA4Hz} Hz
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleToggleTuning432}
-                    aria-pressed={tuning432}
-                    className={`shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 font-mono-tech text-[11px] font-semibold transition ${
-                      tuning432
-                        ? 'border-emerald-400/55 bg-emerald-500/15 text-[#34D399]'
-                        : 'border-white/12 bg-[#14161A] text-[#A3A39E] hover:text-[#F3F1EC]'
-                    }`}
-                  >
-                    {tuning432 ? '432 Hz ON' : '440 Hz'}
-                  </button>
-                </div>
-              </div>
-
-              {effectAutoTag && (
-                <div className="text-[10.5px] font-mono-tech text-[#8E8E88]">
-                  Effect Note: {effectAutoTag}
-                </div>
-              )}
-            </div>
-
-            {/* 4) Huggins Earbud Seal + Gamma/IAF + Biomarkers (PVT / Tapping / BLE 0x180D) */}
+          {isLabOpen && (
+            <div
+              data-testid="tier2-lab-drawer"
+              className="animate-step glass-card rounded-2xl p-4 sm:p-5 space-y-4"
+            >
+            {/* Huggins Earbud Seal + Gamma/IAF + Biomarkers (PVT / Tapping / BLE 0x180D) */}
             <div className="rounded-xl border border-white/10 bg-[#121417] p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#F3F1EC]">
@@ -2762,8 +2546,214 @@ export function PlayerView({
                   {claimError && <p className="text-[11px] text-rose-300">{claimError}</p>}
                 </form>
               ))}
+            </div>
+          )}
+        </div>
+
+        {/* =============================================================== */}
+        {/* RIGHT COLUMN: ALWAYS-VISIBLE LIVE OSCILLOSCOPE, SPECTRUM & A/B  */}
+        {/* =============================================================== */}
+        <div
+          data-testid="live-acoustic-telemetry-deck"
+          className="animate-rise glass-card rounded-2xl p-4 sm:p-5 space-y-4 xl:col-span-6"
+        >
+          {/* 1) 3-Way A/B/C Audio Layer Monitor */}
+          <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0E] p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px]">
+              <span className="uppercase tracking-[0.14em] text-[#8E8E88]">
+                Audio Layer Monitor · A/B Compare
+              </span>
+              <span className="text-[#34D399]">
+                {layerMonitor === 'full_mix'
+                  ? 'Layer 1 + 2 Active'
+                  : layerMonitor === 'science_only'
+                    ? `Isolating ${telemetry.currentModHz} Hz Wave`
+                    : 'Science Bypassed (Plain Music)'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  {
+                    mode: 'full_mix' as const,
+                    title: 'Nootropic Mix',
+                    sub: 'Layer 1 + 2',
+                    activeCls: 'border-emerald-400/55 bg-emerald-500/[0.10] text-[#F3F1EC]',
+                  },
+                  {
+                    mode: 'science_only' as const,
+                    title: 'Science Only',
+                    sub: `${telemetry.currentModHz} Hz Wave`,
+                    activeCls: 'border-amber-400/60 bg-amber-400/[0.12] text-[#F3F1EC]',
+                  },
+                  {
+                    mode: 'music_only' as const,
+                    title: 'Plain Music',
+                    sub: 'Layer 2 · Raw',
+                    activeCls:
+                      themeMode === 'daylight'
+                        ? 'border-slate-900 bg-[#22252A] text-[#F3F1EC]'
+                        : 'border-white/35 bg-[#191C22] text-[#F3F1EC]',
+                  },
+                ]
+              ).map((opt) => {
+                const active = layerMonitor === opt.mode;
+                return (
+                  <button
+                    key={opt.mode}
+                    type="button"
+                    onClick={() => void handleLayerMonitorChange(opt.mode)}
+                    className={`rounded-lg border px-2.5 py-2 text-left transition-all ${
+                      active
+                        ? opt.activeCls
+                        : 'border-white/[0.08] bg-[#121418] text-[#9E9E98] hover:border-white/20 hover:text-[#F3F1EC]'
+                    }`}
+                  >
+                    <div className="truncate text-[11px] font-semibold leading-tight">
+                      {opt.title}
+                    </div>
+                    <div className="mt-0.5 truncate font-mono-tech text-[9px] text-[#A3A39E]">
+                      {opt.sub}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
+
+          {/* 2) Live Oscilloscope Y(t) / X/Y Lissajous + 36-Band Spectrum */}
+          {!minimized && (
+            <>
+              <LiveEnvelopeProof
+                engine={engineRef.current}
+                isPlaying={isPlaying}
+                entrainmentType={telemetry.entrainmentType}
+                frequencyHz={telemetry.currentModHz}
+                depth={telemetry.currentModDepth}
+                carrierLabel={activeSourceShort}
+                tuningA4Hz={telemetry.tuningA4Hz}
+                layerMode={layerMonitor}
+                isPureWave={layerMonitor === 'science_only'}
+                themeMode={themeMode}
+                onTogglePureWave={() =>
+                  void handleLayerMonitorChange(
+                    layerMonitor === 'science_only' ? 'full_mix' : 'science_only'
+                  )
+                }
+              />
+              <NeuralVisualizer
+                engine={engineRef.current}
+                isPlaying={isPlaying}
+                safetyMode={recommendation.safetyMode}
+                modulationHz={telemetry.currentModHz}
+                themeMode={themeMode}
+              />
+            </>
+          )}
+
+          {/* 3) Live Sound Modifiers: Balance + Rain Overlay + 432 Hz + Live Synth */}
+          <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3F1EC]">
+                <Sliders className="h-3.5 w-3.5 text-[#34D399]" />
+                Acoustic Modifiers
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => tweakIntensity(-0.15)}
+                  className="subtle-chip rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                >
+                  Calmer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => tweakIntensity(0.15)}
+                  className="subtle-chip rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                >
+                  More drive
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCarrierSwitch(
+                      carrierMode === 'generative_live' ? 'studio_library' : 'generative_live'
+                    )
+                  }
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                    carrierMode === 'generative_live'
+                      ? 'border-emerald-400/55 bg-emerald-400/12 text-[#34D399]'
+                      : 'border-white/10 bg-[#14161A] text-[#A3A39E] hover:text-[#F3F1EC]'
+                  }`}
+                >
+                  {carrierMode === 'generative_live' ? '✓ Live Synth' : 'Live Synth'}
+                </button>
+              </div>
+            </div>
+
+            {/* Rain Layer Fader + 432 Hz Tuning */}
+            <div className="grid grid-cols-1 gap-3 border-t border-white/[0.06] pt-2.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#D4D4CE]">
+                    <CloudRain className="h-3.5 w-3.5 text-[#34D399]" />
+                    Rain Overlay
+                  </span>
+                  <div className="flex items-center gap-2 font-mono-tech text-[10px] text-[#34D399]">
+                    <span>{rainOverlayPct === null ? 'Auto' : `${rainOverlayPct}%`}</span>
+                    {rainOverlayPct !== null && (
+                      <button
+                        type="button"
+                        onClick={() => handleRainOverlayChange(null)}
+                        className="text-[#8E8E88] hover:text-[#F3F1EC]"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Rain Layer Volume"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={rainOverlayPct ?? (genre === 'nature_rain' ? 70 : 0)}
+                  onChange={(e) => handleRainOverlayChange(Number(e.target.value))}
+                  className="w-full"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#131518] px-3 py-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold text-[#F3F1EC]">432 Hz Tuning</div>
+                  <div className="truncate font-mono-tech text-[10px] text-[#8E8E88]">
+                    Active: A={telemetry.tuningA4Hz} Hz
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleTuning432}
+                  aria-pressed={tuning432}
+                  className={`shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 font-mono-tech text-[11px] font-semibold transition ${
+                    tuning432
+                      ? 'border-emerald-400/55 bg-emerald-500/15 text-[#34D399]'
+                      : 'border-white/12 bg-[#14161A] text-[#A3A39E] hover:text-[#F3F1EC]'
+                  }`}
+                >
+                  {tuning432 ? '432 Hz ON' : '440 Hz'}
+                </button>
+              </div>
+            </div>
+
+            {effectAutoTag && (
+              <div className="text-[10.5px] font-mono-tech text-[#8E8E88]">
+                Effect Note: {effectAutoTag}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Study Blueprint Sheet Modal (opened from InlineProtocolPill) */}

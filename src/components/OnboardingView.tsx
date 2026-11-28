@@ -33,11 +33,13 @@ export function OnboardingView({
   );
   const [ageError, setAgeError] = useState<string | null>(null);
   const [gender, setGender] = useState<UserGender>(initialProfile?.gender ?? 'prefer_not_to_say');
-  const [role, setRole] = useState<UserRole>(initialProfile?.role ?? 'knowledge_worker');
-  const [occupationLabel, setOccupationLabel] = useState(initialProfile?.occupationLabel ?? '');
-  const [defaultDevice, setDefaultDevice] = useState<OutputDevice>(
-    initialProfile?.defaultDevice ?? 'headphones'
+  const [role, setRole] = useState<UserRole>(
+    initialProfile?.role === 'driver'
+      ? 'knowledge_worker'
+      : (initialProfile?.role ?? 'knowledge_worker')
   );
+  const [occupationLabel, setOccupationLabel] = useState(initialProfile?.occupationLabel ?? '');
+  const [defaultDevice] = useState<OutputDevice>('headphones');
   const [noiseSensitivity, setNoiseSensitivity] = useState<NoiseSensitivity>(
     initialProfile?.noiseSensitivity ?? 'medium'
   );
@@ -150,7 +152,7 @@ export function OnboardingView({
                   setOccupationLabel(e.target.value);
                   setSaveError(null);
                 }}
-                placeholder="e.g. Programmer, Driver"
+                placeholder="e.g. Programmer, Researcher"
                 className="w-full rounded-xl border border-white/12 bg-[#0B0C0E] px-3 py-2.5 text-xs text-[#F3F1EC] placeholder-[#8E8E88] focus:border-emerald-400 focus:outline-none"
               />
             </div>
@@ -180,7 +182,9 @@ export function OnboardingView({
         <div className="space-y-1.5">
           <div className="text-[11px] font-medium text-[#A3A39E]">Primary Field / Role</div>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-            {(Object.keys(ROLE_SHORT_LABELS) as UserRole[]).map((r) => (
+            {(Object.keys(ROLE_SHORT_LABELS) as UserRole[])
+              .filter((r) => r !== 'driver')
+              .map((r) => (
               <button
                 key={r}
                 type="button"
@@ -221,21 +225,12 @@ export function OnboardingView({
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="onb-default-device" className="mb-1 block text-[11px] font-medium text-[#A3A39E]">
-              Default Output
-            </label>
-            <select
-              id="onb-default-device"
-              value={defaultDevice}
-              onChange={(e) => setDefaultDevice(e.target.value as OutputDevice)}
-              className="w-full rounded-xl border border-white/12 bg-[#0B0C0E] px-3 py-2.5 text-xs text-[#F3F1EC] focus:border-emerald-400 focus:outline-none"
-            >
-              {(Object.keys(DEVICE_LABELS) as OutputDevice[]).map((d) => (
-                <option key={d} value={d}>
-                  {DEVICE_LABELS[d]}
-                </option>
-              ))}
-            </select>
+            <div className="mb-1 block text-[11px] font-medium text-[#A3A39E]">
+              Acoustic Output
+            </div>
+            <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/[0.06] px-3 py-2.5 text-xs font-medium text-[#F3F1EC]">
+              {DEVICE_LABELS.headphones} Only (Not for Driving)
+            </div>
           </div>
           <div>
             <label htmlFor="onb-sensitivity" className="mb-1 block text-[11px] font-medium text-[#A3A39E]">
