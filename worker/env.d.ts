@@ -80,8 +80,13 @@ export interface WorkersAiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
+export interface AssetsBinding {
+  fetch(input: Request | string): Promise<Response>;
+}
+
 export interface Env {
   DB: D1Database;
+  ASSETS?: AssetsBinding;
   AUDIO_BUCKET?: R2Bucket;
   AI?: WorkersAiBinding;
   APP_ENV?: string;

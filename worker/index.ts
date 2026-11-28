@@ -1152,6 +1152,53 @@ async function verifyProfileAccess(
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      url.pathname.startsWith('/brand/hardware/') &&
+      (url.pathname.endsWith('.mp4') || url.pathname.endsWith('.webm')) &&
+      env.ASSETS
+    ) {
+      const assetRes = await env.ASSETS.fetch(new Request(url.toString(), { method: 'GET' }));
+      if (!assetRes.ok) {
+        return new Response('Not found', { status: assetRes.status });
+      }
+      const buf = await assetRes.arrayBuffer();
+      const total = buf.byteLength;
+      const contentType = url.pathname.endsWith('.webm') ? 'video/webm' : 'video/mp4';
+      const baseHeaders = new Headers({
+        'content-type': contentType,
+        'accept-ranges': 'bytes',
+        'cache-control': 'public, max-age=86400',
+        'x-content-type-options': 'nosniff',
+      });
+      const rangeHeader = request.headers.get('range');
+      if (rangeHeader) {
+        const m = rangeHeader.match(/^bytes=(\d+)-(\d*)$/);
+        if (!m) {
+          baseHeaders.set('content-range', `bytes */${total}`);
+          return new Response(null, { status: 416, headers: baseHeaders });
+        }
+        const start = Number(m[1]);
+        const end = m[2] ? Math.min(total - 1, Number(m[2])) : total - 1;
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start >= total || start > end) {
+          baseHeaders.set('content-range', `bytes */${total}`);
+          return new Response(null, { status: 416, headers: baseHeaders });
+        }
+        const slice = buf.slice(start, end + 1);
+        baseHeaders.set('content-range', `bytes ${start}-${end}/${total}`);
+        baseHeaders.set('content-length', String(slice.byteLength));
+        return new Response(request.method === 'HEAD' ? null : slice, {
+          status: 206,
+          headers: baseHeaders,
+        });
+      }
+      baseHeaders.set('content-length', String(total));
+      return new Response(request.method === 'HEAD' ? null : buf, {
+        status: 200,
+        headers: baseHeaders,
+      });
+    }
+
     if (!url.pathname.startsWith('/api/')) {
       return new Response('Not found', { status: 404 });
     }
