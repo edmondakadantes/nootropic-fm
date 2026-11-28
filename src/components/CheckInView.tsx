@@ -288,9 +288,10 @@ export function CheckInView({
     beat === 4 && genreChoice === 'nootropic_trance'
       ? 'flow'
       : (selectedGoalSlug && /creative|alpha|divergent/i.test(selectedGoalSlug)) ||
-          /creative|alpha|divergent/i.test(goalText)
+          /creative|alpha|divergent/i.test(goalText) ||
+          (!targetPicked && selectedMicroState?.id === 'creative_block')
         ? 'creative'
-        : !targetPicked && beat === 1
+        : !targetPicked && (beat === 1 || (beat === 2 && !selectedMicroState))
           ? 'default'
           : targetState === 'calm_reset'
             ? 'calm'
@@ -947,12 +948,18 @@ export function CheckInView({
                 if (b <= beat || !isFirstVisit) setBeat(b);
               }}
               aria-label={`Beat ${b}`}
-              style={b === beat ? { backgroundColor: 'var(--neural-primary)' } : undefined}
+              style={
+                b === beat
+                  ? { backgroundColor: 'var(--neural-primary)' }
+                  : b < beat
+                    ? { backgroundColor: 'var(--neural-border)' }
+                    : undefined
+              }
               className={`h-1.5 rounded-full transition-all duration-300 ${
                 b === beat
-                  ? 'w-12 bg-[#34D399]'
+                  ? 'w-12'
                   : b < beat
-                    ? 'w-7 bg-emerald-400/50 hover:bg-emerald-400/80'
+                    ? 'w-7 hover:opacity-90'
                     : 'w-5 bg-white/15'
               }`}
             />
@@ -975,7 +982,7 @@ export function CheckInView({
               <button
                 type="button"
                 onClick={() => setBeat(2)}
-                className="rounded-md border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[#34D399] transition hover:bg-emerald-500/20"
+                className="rounded-md border neural-accent-pill px-2.5 py-0.5 transition hover:opacity-90"
               >
                 Now: {selectedMicroState.shortLabel} ({neuralCoords.energy}% / {neuralCoords.clarity}%)
               </button>
@@ -1107,7 +1114,7 @@ export function CheckInView({
           {/* Gender */}
           <div className="space-y-1.5">
             <div className="text-[11px] font-medium text-[#A3A39E]">
-              Gender <span className="text-[#34D399]">(required)</span>
+              Gender <span className="neural-accent-text">(required)</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {(['male', 'female', 'non_binary', 'prefer_not_to_say'] as UserGender[]).map((g) => (
@@ -1120,7 +1127,7 @@ export function CheckInView({
                   }}
                   className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
                     gender === g
-                      ? 'border-emerald-400/60 bg-emerald-400/12 text-[#F3F1EC]'
+                      ? 'neural-active-surface text-[#F3F1EC]'
                       : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/20 hover:text-[#F3F1EC]'
                   }`}
                 >
@@ -1133,7 +1140,7 @@ export function CheckInView({
           {/* Primary Profession / Field */}
           <div className="space-y-2">
             <div className="text-[11px] font-medium text-[#A3A39E]">
-              Your Profession / Primary Field <span className="text-[#34D399]">(required)</span>
+              Your Profession / Primary Field <span className="neural-accent-text">(required)</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {(Object.keys(ROLE_SHORT_LABELS) as UserRole[])
@@ -1148,7 +1155,7 @@ export function CheckInView({
                     }}
                     className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
                       role === r
-                        ? 'border-emerald-400/60 bg-emerald-400/12 text-[#F3F1EC]'
+                        ? 'neural-active-surface text-[#F3F1EC]'
                         : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/20 hover:text-[#F3F1EC]'
                     }`}
                   >
@@ -1462,18 +1469,18 @@ export function CheckInView({
             </div>
 
             {goalText.trim().length > 0 && openGoalIntent && (
-              <div className="animate-step flex items-start gap-2.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-[#D4D4CE]">
-                <Search className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+              <div className="animate-step flex items-start gap-2.5 rounded-xl border neural-active-surface px-3.5 py-2.5 text-xs text-[#D4D4CE]">
+                <Search className="mt-0.5 h-3.5 w-3.5 shrink-0 neural-accent-text" />
                 <div className="space-y-0.5">
                   <div>
-                    <strong className="text-[#34D399]">
+                    <strong className="neural-accent-text">
                       {openGoalIntent.isOpenCustomTopic
                         ? 'Custom Science Search Ready:'
                         : 'Matched Scientific Goal:'}
                     </strong>{' '}
                     <strong className="text-[#F3F1EC]">{openGoalIntent.label}</strong>
                     {openGoalIntent.dspOverride && (
-                      <span className="ml-1.5 rounded border border-emerald-400/30 bg-[#0B0C0E] px-1.5 py-0.5 font-mono-tech text-[10px] text-[#34D399]">
+                      <span className="ml-1.5 rounded border border-white/15 bg-[#0B0C0E] px-1.5 py-0.5 font-mono-tech text-[10px] neural-accent-text">
                         {openGoalIntent.dspOverride.modulationHz} Hz
                       </span>
                     )}
@@ -1492,7 +1499,7 @@ export function CheckInView({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] text-[#8E8E88]">
               <span>Or quick-select a verified goal (optional if you typed above):</span>
-              <span className="font-mono-tech text-[10px] text-[#34D399]">8 Core Categories</span>
+              <span className="font-mono-tech text-[10px] neural-accent-text">8 Core Categories</span>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {CURATED_GOAL_PRESETS.map((card) => {
@@ -1515,13 +1522,13 @@ export function CheckInView({
                     }}
                     className={`rounded-xl border px-3.5 py-2.5 text-left transition-all disabled:opacity-35 ${
                       active
-                        ? 'border-emerald-400/60 bg-emerald-400/12 text-[#F3F1EC]'
+                        ? 'neural-active-surface text-[#F3F1EC]'
                         : 'border-white/[0.08] bg-[#131417] text-[#D4D4CE] hover:border-white/25'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#F3F1EC]">{card.shortLabel}</span>
-                      <span className="shrink-0 rounded border border-white/10 bg-[#0B0C0E] px-1.5 py-0.5 font-mono-tech text-[9.5px] text-[#34D399]">
+                      <span className="shrink-0 rounded border border-white/10 bg-[#0B0C0E] px-1.5 py-0.5 font-mono-tech text-[9.5px] neural-accent-text">
                         {card.hzBadge}
                       </span>
                     </div>
@@ -1538,7 +1545,7 @@ export function CheckInView({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#A3A39E]">
-                <Clock className="h-3.5 w-3.5 text-[#34D399]" />
+                <Clock className="h-3.5 w-3.5 neural-accent-text" />
                 For how long?
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1549,7 +1556,7 @@ export function CheckInView({
                     onClick={() => setDurationMin(m)}
                     className={`rounded-lg border px-3 py-2 font-mono-tech text-xs font-semibold transition ${
                       durationMin === m
-                        ? 'border-emerald-400/60 bg-emerald-400/15 text-[#F3F1EC]'
+                        ? 'neural-active-surface text-[#F3F1EC]'
                         : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/25'
                     }`}
                   >
@@ -1562,16 +1569,16 @@ export function CheckInView({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] font-medium text-[#A3A39E]">
                 <span>Listening Hardware</span>
-                <span className="font-mono-tech text-[9.5px] font-semibold uppercase tracking-wider text-[#34D399]">
+                <span className="font-mono-tech text-[9.5px] font-semibold uppercase tracking-wider neural-accent-text">
                   Stationary Only
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2.5 rounded-lg border border-emerald-400/55 bg-emerald-400/12 px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between gap-2.5 rounded-lg border neural-active-surface px-3 py-2 text-[11px]">
                 <span className="inline-flex items-center gap-2 font-semibold text-[#F3F1EC]">
-                  <Headphones className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                  <Headphones className="h-3.5 w-3.5 shrink-0 neural-accent-text" />
                   <span>{DEVICE_LABELS.headphones} &amp; Sealed Headphones Only</span>
                 </span>
-                <span className="font-mono-tech text-[8.5px] font-semibold text-[#34D399]">
+                <span className="font-mono-tech text-[8.5px] font-semibold neural-accent-text">
                   100% Lock · No Driving
                 </span>
               </div>
@@ -1658,7 +1665,7 @@ export function CheckInView({
                 onClick={() => setGenreChoice('auto')}
                 className={`rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
                   genreChoice === 'auto'
-                    ? 'border-emerald-400/60 bg-emerald-400/15 text-[#F3F1EC]'
+                    ? 'neural-active-surface text-[#F3F1EC]'
                     : 'subtle-chip'
                 }`}
               >
@@ -1675,9 +1682,7 @@ export function CheckInView({
                     onClick={() => setGenreChoice(g)}
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
                       isSelected
-                        ? themeMode === 'daylight'
-                          ? 'border-emerald-700/50 bg-[#E6F7F0] text-[#065F46] shadow-sm'
-                          : 'border-emerald-400/75 bg-emerald-400/18 text-[#F3F1EC] shadow-[0_0_18px_rgba(52,211,153,0.18)]'
+                        ? 'neural-active-surface text-[#F3F1EC]'
                         : 'subtle-chip'
                     }`}
                   >

@@ -160,6 +160,7 @@ export function AmbientField({
   const curSecondaryRef = useRef<[number, number, number]>(
     initialIsDay ? initialPalette.daySecondaryRgb : initialPalette.nightSecondaryRgb
   );
+  const syncVisualChangeRef = useRef<(() => void) | null>(null);
 
   moodRef.current = mood;
   pulseRef.current = activePulse;
@@ -189,11 +190,29 @@ export function AmbientField({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
+    const colorsConverged = (): boolean => {
+      const isDay = themeRef.current === 'daylight';
+      const targetPal = getNeuralPalette(moodRef.current);
+      const tp = isDay ? targetPal.dayPrimaryRgb : targetPal.nightPrimaryRgb;
+      const ts = isDay ? targetPal.daySecondaryRgb : targetPal.nightSecondaryRgb;
+      const cp = curPrimaryRef.current;
+      const cs = curSecondaryRef.current;
+      return (
+        Math.abs(cp[0] - tp[0]) < 1.0 &&
+        Math.abs(cp[1] - tp[1]) < 1.0 &&
+        Math.abs(cp[2] - tp[2]) < 1.0 &&
+        Math.abs(cs[0] - ts[0]) < 1.0 &&
+        Math.abs(cs[1] - ts[1]) < 1.0 &&
+        Math.abs(cs[2] - ts[2]) < 1.0
+      );
+    };
+
     const drawFrame = (stepBlend = 1) => {
       ctx.clearRect(0, 0, width, height);
 
       const isDay = themeRef.current === 'daylight';
-      const targetPal = getNeuralPalette(moodRef.current);
+      const activeMood = moodRef.current;
+      const targetPal = getNeuralPalette(activeMood);
       const targetPrimary = isDay ? targetPal.dayPrimaryRgb : targetPal.nightPrimaryRgb;
       const targetSecondary = isDay ? targetPal.daySecondaryRgb : targetPal.nightSecondaryRgb;
 
@@ -220,9 +239,9 @@ export function AmbientField({
       );
       zenith.addColorStop(
         0,
-        isDay ? 'rgba(255, 255, 255, 0.85)' : rgbStr(pRgb, pulseRef.current ? 0.11 : 0.075)
+        isDay ? 'rgba(255, 255, 255, 0.85)' : rgbStr(pRgb, pulseRef.current ? 0.12 : 0.085)
       );
-      zenith.addColorStop(0.38, rgbStr(sRgb, isDay ? 0.05 : pulseRef.current ? 0.065 : 0.04));
+      zenith.addColorStop(0.38, rgbStr(sRgb, isDay ? 0.055 : pulseRef.current ? 0.07 : 0.045));
       zenith.addColorStop(1, isDay ? 'rgba(241, 245, 249, 0)' : 'rgba(7, 9, 15, 0)');
       ctx.fillStyle = zenith;
       ctx.fillRect(0, 0, width, height);
@@ -236,7 +255,7 @@ export function AmbientField({
         height * 0.92,
         Math.max(width, height) * 0.55
       );
-      nadir.addColorStop(0, rgbStr(sRgb, isDay ? 0.035 : 0.05));
+      nadir.addColorStop(0, rgbStr(sRgb, isDay ? 0.04 : 0.055));
       nadir.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = nadir;
       ctx.fillRect(0, 0, width, height);
@@ -244,7 +263,7 @@ export function AmbientField({
       // 2. Fine 48px Telemetry Calibration Micro-Grid
       const spacing = 48;
       const dotColor = isDay ? 'rgba(15, 23, 42, 0.07)' : 'rgba(148, 163, 184, 0.05)';
-      const tickColor = isDay ? 'rgba(15, 23, 42, 0.085)' : rgbStr(sRgb, 0.075);
+      const tickColor = isDay ? 'rgba(15, 23, 42, 0.085)' : rgbStr(sRgb, 0.08);
       ctx.fillStyle = dotColor;
       ctx.strokeStyle = tickColor;
       ctx.lineWidth = 1;
@@ -269,7 +288,7 @@ export function AmbientField({
       const rot = pulseRef.current && !prefersReduced ? t * 0.14 : 0;
 
       ctx.save();
-      ctx.strokeStyle = rgbStr(sRgb, isDay ? 0.08 : pulseRef.current ? 0.095 : 0.055);
+      ctx.strokeStyle = rgbStr(sRgb, isDay ? 0.085 : pulseRef.current ? 0.105 : 0.06);
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 8]);
       ctx.beginPath();
@@ -277,13 +296,13 @@ export function AmbientField({
       ctx.stroke();
 
       ctx.setLineDash([]);
-      ctx.strokeStyle = rgbStr(pRgb, isDay ? 0.07 : pulseRef.current ? 0.11 : 0.06);
+      ctx.strokeStyle = rgbStr(pRgb, isDay ? 0.075 : pulseRef.current ? 0.12 : 0.065);
       ctx.beginPath();
       ctx.arc(orbCx, orbCy, baseR * 0.72, -rot * 1.3, -rot * 1.3 + Math.PI * 1.45);
       ctx.stroke();
 
       // 4 cardinal orbital alignment micro-ticks
-      ctx.strokeStyle = rgbStr(pRgb, isDay ? 0.12 : 0.12);
+      ctx.strokeStyle = rgbStr(pRgb, 0.13);
       for (let a = 0; a < 4; a++) {
         const ang = (a * Math.PI) / 2 + rot * 0.5;
         const rIn = baseR - 5;
@@ -295,12 +314,16 @@ export function AmbientField({
       }
       ctx.restore();
 
-      // 4. Coherent Dual-Harmonic Resonance Waves (active while audio plays, static fine horizon otherwise)
+      // 4. Coherent Dual-Harmonic Resonance Waves (mood-tuned spatial cadence; animated only on pulse or transition)
       const yBase = height * 0.28;
-      const waveAlphaPrimary = pulseRef.current ? (isDay ? 0.2 : 0.16) : isDay ? 0.07 : 0.05;
-      const waveAlphaSecondary = pulseRef.current ? (isDay ? 0.13 : 0.1) : isDay ? 0.045 : 0.035;
-      const amp1 = pulseRef.current && !prefersReduced ? 17 : 7;
-      const amp2 = pulseRef.current && !prefersReduced ? 11 : 4.5;
+      const waveAlphaPrimary = pulseRef.current ? (isDay ? 0.2 : 0.16) : isDay ? 0.075 : 0.055;
+      const waveAlphaSecondary = pulseRef.current ? (isDay ? 0.13 : 0.1) : isDay ? 0.05 : 0.038;
+      const isCalmOrSleep = activeMood === 'calm' || activeMood === 'sleep';
+      const isFocusOrDriving = activeMood === 'focus' || activeMood === 'driving';
+      const kPrimary = isCalmOrSleep ? 0.0031 : isFocusOrDriving ? 0.0056 : 0.0046;
+      const kSecondary = isCalmOrSleep ? 0.0026 : isFocusOrDriving ? 0.0046 : 0.0038;
+      const amp1 = pulseRef.current && !prefersReduced ? (isCalmOrSleep ? 13 : 17) : 7;
+      const amp2 = pulseRef.current && !prefersReduced ? (isCalmOrSleep ? 8.5 : 11) : 4.5;
       const stepX = width < 640 ? 12 : 10;
 
       const grad1 = ctx.createLinearGradient(0, 0, width, 0);
@@ -316,8 +339,8 @@ export function AmbientField({
       for (let x = 0; x <= width; x += stepX) {
         const y =
           yBase +
-          Math.sin(x * 0.0046 + t) * amp1 +
-          Math.sin(x * 0.011 - t * 0.65) * (amp1 * 0.22);
+          Math.sin(x * kPrimary + t) * amp1 +
+          Math.sin(x * (kPrimary * 2.35) - t * 0.65) * (amp1 * 0.22);
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -333,7 +356,7 @@ export function AmbientField({
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       for (let x = 0; x <= width; x += stepX) {
-        const y = yBase + 6 + Math.cos(x * 0.0038 - t * 0.85) * amp2;
+        const y = yBase + 6 + Math.cos(x * kSecondary - t * 0.85) * amp2;
         if (x === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -341,13 +364,43 @@ export function AmbientField({
     };
 
     const renderLoop = (now: number) => {
-      // Cap active canvas redraws to ~30fps for minimal CPU & battery footprint
+      rafId = 0;
+      const needsPulse = pulseRef.current && !prefersReduced;
+      const needsBlend = !colorsConverged() && !prefersReduced;
+      if (!needsPulse && !needsBlend) {
+        drawFrame(1);
+        return;
+      }
+      // Cap redraws to ~30fps for minimal CPU & battery footprint
       if (now - lastFrameTime >= 32) {
         lastFrameTime = now;
-        t += 0.032;
-        drawFrame(0.08);
+        if (needsPulse) {
+          t += 0.032;
+        }
+        drawFrame(needsPulse ? 0.1 : 0.18);
+        if (!needsPulse && colorsConverged()) {
+          drawFrame(1);
+          return;
+        }
       }
-      if (pulseRef.current && !prefersReduced) {
+      rafId = requestAnimationFrame(renderLoop);
+    };
+
+    const kickLoop = () => {
+      if (prefersReduced) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        drawFrame(1);
+        return;
+      }
+      if (!pulseRef.current && colorsConverged()) {
+        drawFrame(1);
+        return;
+      }
+      if (!rafId) {
+        lastFrameTime = 0;
         rafId = requestAnimationFrame(renderLoop);
       }
     };
@@ -357,18 +410,23 @@ export function AmbientField({
       drawFrame(1);
     };
 
+    syncVisualChangeRef.current = kickLoop;
     resize();
     drawFrame(1);
+    if (pulseRef.current && !prefersReduced) {
+      kickLoop();
+    }
     window.addEventListener('resize', onResize);
 
-    if (activePulse && !prefersReduced) {
-      rafId = requestAnimationFrame(renderLoop);
-    }
-
     return () => {
-      cancelAnimationFrame(rafId);
+      syncVisualChangeRef.current = null;
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
     };
+  }, []);
+
+  useEffect(() => {
+    syncVisualChangeRef.current?.();
   }, [activePulse, mood, themeMode]);
 
   return (

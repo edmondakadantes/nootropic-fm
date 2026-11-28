@@ -401,7 +401,7 @@ export default function App() {
           const rec = buildInstantQuickTryRecommendation('signature_6x40', null);
           setActiveRec(rec);
           setSessionDisplay('full');
-          setFieldMood('focus');
+          setFieldMood('flow');
           setScreen('player');
           return;
         }
@@ -1114,6 +1114,14 @@ export default function App() {
           onSelectTab={(tab) => {
             if (tab === 'studio') {
               if (activeRec && sessionDisplay === 'full') {
+                setFieldMood(
+                  moodFromTarget(
+                    activeRec.environment,
+                    activeRec.targetState,
+                    activeRec.params.genre,
+                    activeRec.customGoalSlug
+                  )
+                );
                 setScreen('player');
               } else {
                 setSelectedPreset(null);
@@ -1202,7 +1210,14 @@ export default function App() {
                 onTogglePlay={() => void playerControlRef.current?.togglePlay()}
                 onExpand={() => {
                   setSessionDisplay('full');
-                  setFieldMood(moodFromTarget(activeRec.environment, activeRec.targetState));
+                  setFieldMood(
+                    moodFromTarget(
+                      activeRec.environment,
+                      activeRec.targetState,
+                      activeRec.params.genre,
+                      activeRec.customGoalSlug
+                    )
+                  );
                   setScreen('player');
                 }}
                 onEndSession={() => playerControlRef.current?.endSession()}
@@ -1363,7 +1378,14 @@ export default function App() {
                 setActiveRec(rec);
                 setSessionDisplay('full');
                 setPlayerSnapshot(null);
-                setFieldMood(moodFromTarget(rec.environment, rec.targetState));
+                setFieldMood(
+                  moodFromTarget(
+                    rec.environment,
+                    rec.targetState,
+                    rec.params.genre,
+                    rec.customGoalSlug
+                  )
+                );
                 setScreen(directPlay ? 'player' : 'reveal');
               }}
             />
@@ -1521,6 +1543,7 @@ export default function App() {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               onPlayingChange={setAudioActive}
+              onMoodChange={setFieldMood}
               onSessionClaimed={(claimed) => {
                 setProfile(claimed.profile);
                 setSyncCode(claimed.syncCode);

@@ -146,13 +146,13 @@ export function AppShell({
                     isZenLocked ? 'justify-center px-0' : ''
                   } ${
                     active
-                      ? 'border-emerald-400/55 bg-emerald-500/12 text-[#F3F1EC]'
+                      ? 'neural-active-surface text-[#F3F1EC]'
                       : 'border-transparent text-[#A3A39E] hover:bg-white/[0.05] hover:text-[#F3F1EC]'
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      active ? 'text-[#34D399]' : 'text-[#8E8E88]'
+                      active ? 'neural-accent-text' : 'text-[#8E8E88]'
                     }`}
                   />
                   {!isZenLocked && (
@@ -315,10 +315,10 @@ export function AppShell({
                     aria-pressed={themeMode === 'night'}
                     aria-label="Night Mode"
                     title="Night Mode: obsidian studio + melatonin-safe nocturnal silk filter (-2.8 dB > 3.2 kHz)"
-                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 transition sm:px-2 ${
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-1 transition sm:px-2 ${
                       themeMode === 'night'
-                        ? 'bg-emerald-500/15 text-[#34D399]'
-                        : 'text-[#8E8E88] hover:text-[#F3F1EC]'
+                        ? 'neural-active-surface neural-accent-text'
+                        : 'border-transparent text-[#8E8E88] hover:text-[#F3F1EC]'
                     }`}
                   >
                     <Moon className="h-3.5 w-3.5 shrink-0" />
@@ -508,13 +508,13 @@ export function AppShell({
                   aria-current={active ? 'page' : undefined}
                   className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1 text-[11px] font-semibold transition ${
                     active
-                      ? 'border-emerald-400/55 bg-emerald-500/12 text-[#F3F1EC]'
+                      ? 'neural-active-surface text-[#F3F1EC]'
                       : 'border-transparent text-[#8E8E88] hover:text-[#F3F1EC]'
                   }`}
                 >
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      active ? 'text-[#34D399]' : 'text-[#8E8E88]'
+                      active ? 'neural-accent-text' : 'text-[#8E8E88]'
                     }`}
                   />
                   <span>{label}</span>

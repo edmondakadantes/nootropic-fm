@@ -99,7 +99,7 @@ export function NeuralCompassSelector({
     <div className="space-y-3">
       {/* Header label */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="inline-flex items-center gap-1.5 font-mono-tech uppercase tracking-[0.14em] text-[#34D399]">
+        <span className="inline-flex items-center gap-1.5 font-mono-tech uppercase tracking-[0.14em] neural-accent-text">
           <Compass className="h-3.5 w-3.5" />
           2D Neural State Map · Touch or Drag Anywhere
         </span>
@@ -253,7 +253,7 @@ export function NeuralCompassSelector({
                   <span className="text-sm font-semibold text-[#F3F1EC]">{selectedState.label}</span>
                 </div>
                 <div className="font-mono-tech text-[10px] text-[#8E8E88]">
-                  Energy <span className="text-[#34D399]">{coords.energy}%</span> · Clarity{' '}
+                  Energy <span className="neural-accent-text">{coords.energy}%</span> · Clarity{' '}
                   <span className="text-[#F3F1EC]">{coords.clarity}%</span>
                 </div>
               </div>
@@ -268,7 +268,7 @@ export function NeuralCompassSelector({
                     onClick={() => onChangeBaseline(n)}
                     className={`h-7 w-7 rounded-lg border font-mono-tech text-[11px] font-bold transition ${
                       baselineScore === n
-                        ? 'border-emerald-400/60 bg-emerald-400/15 text-[#F3F1EC]'
+                        ? 'neural-active-surface text-[#F3F1EC]'
                         : 'border-white/[0.08] bg-[#141518] text-[#8E8E88] hover:border-white/25 hover:text-[#D4D4CE]'
                     }`}
                   >
@@ -307,7 +307,7 @@ export function NeuralCompassSelector({
             <button
               type="button"
               onClick={() => setShowAllStates((v) => !v)}
-              className="font-medium text-[#34D399] hover:text-emerald-300"
+              className="font-medium neural-accent-text hover:opacity-85"
             >
               {showAllStates
                 ? selectedState
@@ -326,7 +326,7 @@ export function NeuralCompassSelector({
                   onClick={() => onSelectMicroState(st)}
                   className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                     active
-                      ? 'border-emerald-400/60 bg-emerald-400/15 text-[#F3F1EC]'
+                      ? 'neural-active-surface text-[#F3F1EC]'
                       : 'border-white/[0.08] bg-[#141518] text-[#A3A39E] hover:border-white/25 hover:text-[#F3F1EC]'
                   }`}
                 >
@@ -386,7 +386,7 @@ export function NeuralTrajectoryPreview({
   return (
     <div className="rounded-xl border border-white/12 bg-[#0B0C0E] p-3.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 font-mono-tech text-[10px] text-[#8E8E88]">
-        <span className="uppercase tracking-[0.14em] text-[#34D399]">
+        <span className="uppercase tracking-[0.14em] neural-accent-text">
           State Vector (Iso-Principle)
         </span>
         <span>
@@ -405,7 +405,7 @@ export function NeuralTrajectoryPreview({
           <defs>
             <linearGradient id="nfmVectorGrad" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor={isDay ? '#475569' : '#A3A39E'} />
-              <stop offset="100%" stopColor={isDay ? '#047857' : '#34D399'} />
+              <stop offset="100%" stopColor="var(--neural-primary, #34D399)" />
             </linearGradient>
           </defs>
           <line x1="50" y1="0" x2="50" y2="100" className="studio-grid-strong" strokeWidth="0.4" />
@@ -465,15 +465,16 @@ export function NeuralTrajectoryPreview({
             }`}
           >
             <span
+              style={{ backgroundColor: 'var(--neural-primary, #34D399)' }}
               className={`h-3 w-3 shrink-0 rounded-full border-2 ${
-                isDay ? 'border-white bg-[#047857] shadow-sm' : 'border-[#F3F1EC] bg-[#34D399]'
+                isDay ? 'border-white shadow-sm' : 'border-[#F3F1EC]'
               }`}
             />
             <span
-              className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+              className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-semibold border ${
                 isDay
-                  ? 'border border-emerald-700/25 bg-[#E6F7F0] text-[#047857] shadow-sm'
-                  : 'bg-[#121316]/95 text-[#34D399]'
+                  ? 'neural-accent-pill shadow-sm'
+                  : 'border-white/10 bg-[#121316]/95 neural-accent-text'
               }`}
             >
               Goal: {dest.label}
@@ -494,7 +495,7 @@ export function NeuralTrajectoryPreview({
           {(effectTierLabel || isoBridgeLabel) && (
             <div className="flex flex-wrap items-center gap-1.5 font-mono-tech text-[10px]">
               {effectTierLabel && (
-                <span className="rounded border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 text-[#34D399]">
+                <span className="rounded border neural-accent-pill px-2 py-0.5">
                   {effectTierLabel}
                 </span>
               )}

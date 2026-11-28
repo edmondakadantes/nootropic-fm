@@ -32,10 +32,17 @@ export function SonicOrb({
 
   return (
     <div
+      style={
+        isDay
+          ? undefined
+          : {
+              boxShadow: `0 6px 22px -8px rgba(0,0,0,0.85), 0 0 24px -12px ${primary}55, inset 0 1px 0 rgba(255,255,255,0.12)`,
+            }
+      }
       className={`inline-flex max-w-full items-center gap-2.5 rounded-full border py-1 pl-1.5 pr-3 select-none transition-all duration-500 ${
         isDay
           ? 'border-slate-300/90 bg-white text-[#0F172A] shadow-[0_2px_10px_-3px_rgba(15,23,42,0.10),inset_0_1px_0_rgba(255,255,255,0.95)]'
-          : 'border-white/15 bg-[#0B0F18] text-[#E2E8F0] shadow-[0_6px_22px_-8px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)]'
+          : 'border-white/15 bg-[#0B0F18] text-[#E2E8F0]'
       }`}
     >
       {/* CNC Orbital Phase-Ring Holographic Core */}

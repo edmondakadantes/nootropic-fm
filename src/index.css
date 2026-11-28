@@ -262,6 +262,13 @@ html[data-theme='daylight'] [data-neural-mood='driving'] {
   transition: border-color 0.45s ease, background-color 0.45s ease, color 0.45s ease;
 }
 
+.neural-active-surface {
+  border-color: var(--neural-border, rgba(52, 211, 153, 0.48)) !important;
+  background-color: var(--neural-pill-bg, rgba(16, 185, 129, 0.12)) !important;
+  box-shadow: 0 0 22px -12px var(--neural-glow, rgba(16, 185, 129, 0.35));
+  transition: border-color 0.45s ease, background-color 0.45s ease, box-shadow 0.45s ease, color 0.45s ease;
+}
+
 .neural-dot {
   background-color: var(--neural-primary, #34D399);
   box-shadow: 0 0 10px var(--neural-glow, rgba(16, 185, 129, 0.45));
@@ -1154,7 +1161,7 @@ html[data-theme='daylight'] .btn-aurora svg[class*='fill-'] {
 }
 
 html[data-theme='daylight'] input[type='range'] {
-  accent-color: #047857;
+  accent-color: var(--neural-primary, #047857);
 }
 
 html[data-theme='daylight'] select {

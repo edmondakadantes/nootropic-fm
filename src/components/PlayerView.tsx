@@ -226,6 +226,7 @@ interface PlayerViewProps {
   onOpenCustomCheckIn?: () => void;
   onReturnHome?: () => void;
   onPlayingChange?: (playing: boolean) => void;
+  onMoodChange?: (mood: FieldMood) => void;
   onSessionClaimed?: (claimed: {
     profile: UserProfile;
     profileToken: string;
@@ -278,6 +279,7 @@ export function PlayerView({
   onOpenCustomCheckIn,
   onReturnHome,
   onPlayingChange,
+  onMoodChange,
   onSessionClaimed,
   onFinishToDebrief,
 }: PlayerViewProps) {
@@ -1562,9 +1564,29 @@ export function PlayerView({
     }
   };
 
+  const resolveEffectiveMood = (activeGenre: ResolvedGenre): FieldMood =>
+    recommendation.environment === 'driving'
+      ? 'driving'
+      : activeGenre === 'nootropic_trance'
+        ? 'flow'
+        : recommendation.customGoalSlug && /creative|alpha|divergent/i.test(recommendation.customGoalSlug)
+          ? 'creative'
+          : recommendation.targetState === 'calm_reset'
+            ? 'calm'
+            : recommendation.targetState === 'sleep_winddown'
+              ? 'sleep'
+              : recommendation.targetState === 'deep_flow'
+                ? 'flow'
+                : mood && mood !== 'default' && recommendation.targetState !== 'alert_focus' && recommendation.targetState !== 'energy_lift'
+                  ? mood
+                  : 'focus';
+
   const switchGenre = (style: ResolvedGenre) => {
     switchedAwayRef.current = true;
     setGenre(style);
+    if (!minimized) {
+      onMoodChange?.(resolveEffectiveMood(style));
+    }
     setActiveCustomLabel(null);
     setCustomGenState('idle');
     setCustomGenNotice(null);
@@ -1811,20 +1833,14 @@ export function PlayerView({
     ? `${primaryStudy.authors.split(',')[0]} ${primaryStudy.year}`
     : recommendation.arm.name;
 
-  const effectiveMood: FieldMood =
-    genre === 'nootropic_trance'
-      ? 'flow'
-      : mood && mood !== 'default'
-        ? mood
-        : recommendation.customGoalSlug && /creative|alpha|divergent/i.test(recommendation.customGoalSlug)
-          ? 'creative'
-          : recommendation.targetState === 'calm_reset'
-            ? 'calm'
-            : recommendation.targetState === 'sleep_winddown'
-              ? 'sleep'
-              : recommendation.targetState === 'deep_flow'
-                ? 'flow'
-                : 'focus';
+  const effectiveMood: FieldMood = resolveEffectiveMood(genre);
+
+  useEffect(() => {
+    if (!minimized) {
+      onMoodChange?.(effectiveMood);
+    }
+  }, [effectiveMood, minimized, onMoodChange]);
+
   const neuralPalette = getNeuralPalette(effectiveMood);
   const ringPrimary =
     themeMode === 'daylight' ? neuralPalette.dayPrimaryHex : neuralPalette.nightPrimaryHex;
@@ -1977,16 +1993,16 @@ export function PlayerView({
             className="animate-rise glass-stage rounded-2xl p-4 sm:p-6 space-y-5"
           >
           {/* Zen Cockpit Header: Minimize · InlineProtocolPill · End */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
             {onMinimize ? (
               <button
                 type="button"
                 data-testid="minimize-player-btn"
                 onClick={onMinimize}
                 aria-label="Minimize player and browse tabs"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/12 bg-[#14161A] px-3 py-2 text-xs font-semibold text-[#D4D4CE] transition hover:border-emerald-400/45 hover:text-[#F3F1EC]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-3 py-2 text-xs font-semibold text-[#D4D4CE] transition hover:border-white/30 hover:text-[#F3F1EC]"
               >
-                <Minimize2 className="h-3.5 w-3.5 text-[#34D399]" />
+                <Minimize2 className="h-3.5 w-3.5 neural-accent-text" />
                 <span>Minimize</span>
               </button>
             ) : (
@@ -1997,7 +2013,7 @@ export function PlayerView({
               type="button"
               data-testid="inline-protocol-pill"
               onClick={() => setShowBlueprintSheet(true)}
-              className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/[0.08] px-3 py-1.5 font-mono-tech text-[10.5px] font-semibold text-[#34D399] transition hover:border-emerald-400/65 hover:bg-emerald-500/15"
+              className="inline-flex min-w-0 max-w-full shrink items-center gap-1.5 rounded-full border neural-accent-pill px-3 py-1.5 font-mono-tech text-[10.5px] font-semibold transition hover:opacity-90"
               title="Open protocol citations & fidelity blueprint"
             >
               <BookOpen className="h-3 w-3 shrink-0" />
@@ -2012,9 +2028,9 @@ export function PlayerView({
             <button
               type="button"
               onClick={handleEndSession}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#16181C] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-emerald-400/50 hover:bg-[#1C1F24]"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#16181C] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1C1F24]"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#34D399]" />
+              <CheckCircle2 className="h-3.5 w-3.5 neural-accent-text" />
               {isEphemeral ? 'End Session' : 'End & Rate'}
             </button>
           </div>
@@ -2234,12 +2250,12 @@ export function PlayerView({
                   aria-pressed={voiceGuideEnabled}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 font-mono-tech text-[11px] font-medium transition ${
                     voiceGuideEnabled
-                      ? 'border-emerald-400/45 bg-emerald-500/12 text-[#34D399]'
+                      ? 'neural-active-surface neural-accent-text'
                       : 'border-white/10 bg-[#101215] text-[#8E8E88] hover:text-[#F3F1EC]'
                   }`}
                 >
                   {voiceGuideEnabled ? (
-                    <Mic className="h-3.5 w-3.5 text-[#34D399]" />
+                    <Mic className="h-3.5 w-3.5 neural-accent-text" />
                   ) : (
                     <MicOff className="h-3.5 w-3.5 text-[#8E8E88]" />
                   )}
@@ -2281,7 +2297,7 @@ export function PlayerView({
                     disabled={connectingLyria}
                     className={`shrink-0 rounded-lg border px-2.5 py-1.5 font-mono-tech text-[10px] font-semibold transition ${
                       carrierMode === 'lyria_realtime'
-                        ? 'border-emerald-400/55 bg-emerald-500/15 text-[#34D399]'
+                        ? 'neural-active-surface neural-accent-text'
                         : 'border-white/12 bg-[#14161A] text-[#A3A39E] hover:text-[#F3F1EC]'
                     }`}
                   >
@@ -2293,7 +2309,7 @@ export function PlayerView({
               <div className="space-y-1">
                 <div className="flex items-center justify-between font-mono-tech text-[9.5px] uppercase tracking-wider text-[#8E8E88]">
                   <span>Neural Effect</span>
-                  <span className="text-[#34D399]">
+                  <span className="neural-accent-text">
                     {layerMonitor === 'music_only'
                       ? '0% Bypass'
                       : `${Math.round(telemetry.currentModDepth * 100)}%`}
@@ -2341,23 +2357,23 @@ export function PlayerView({
             onClick={() => setIsLabOpen((v) => !v)}
             className={`flex w-full items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs font-semibold transition ${
               isLabOpen
-                ? 'border-emerald-400/55 bg-emerald-500/12 text-[#F3F1EC]'
-                : 'border-white/12 bg-[#131518] text-[#D4D4CE] hover:border-emerald-400/45 hover:text-[#F3F1EC]'
+                ? 'neural-active-surface text-[#F3F1EC]'
+                : 'border-white/12 bg-[#131518] text-[#D4D4CE] hover:border-white/30 hover:text-[#F3F1EC]'
             }`}
           >
             <span className="inline-flex items-center gap-2">
-              <Sliders className="h-4 w-4 text-[#34D399]" />
+              <Sliders className="h-4 w-4 neural-accent-text" />
               <span>Benchmarks &amp; Earbud Seal · 600 Hz &amp; PVT</span>
               {showPvtLabBadge && !isLabOpen && (
-                <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono-tech text-[9.5px] font-bold text-[#34D399]">
+                <span className="rounded border neural-accent-pill px-1.5 py-0.5 font-mono-tech text-[9.5px] font-bold">
                   Measure PVT
                 </span>
               )}
             </span>
             {isLabOpen ? (
-              <ChevronDown className="h-4 w-4 text-[#34D399]" />
+              <ChevronDown className="h-4 w-4 neural-accent-text" />
             ) : (
-              <ChevronUp className="h-4 w-4 text-[#34D399]" />
+              <ChevronUp className="h-4 w-4 neural-accent-text" />
             )}
           </button>
           </div>
@@ -2611,7 +2627,7 @@ export function PlayerView({
               <span className="uppercase tracking-[0.14em] text-[#8E8E88]">
                 Audio Layer Monitor · A/B Compare
               </span>
-              <span className="text-[#34D399]">
+              <span className="neural-accent-text">
                 {layerMonitor === 'full_mix'
                   ? 'Layer 1 + 2 Active'
                   : layerMonitor === 'science_only'
@@ -2627,7 +2643,7 @@ export function PlayerView({
                     mode: 'full_mix' as const,
                     title: 'Nootropic Mix',
                     sub: 'Layer 1 + 2',
-                    activeCls: 'border-emerald-400/55 bg-emerald-500/[0.10] text-[#F3F1EC]',
+                    activeCls: 'neural-active-surface text-[#F3F1EC]',
                   },
                   {
                     mode: 'science_only' as const,
@@ -2704,7 +2720,7 @@ export function PlayerView({
           <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3F1EC]">
-                <Sliders className="h-3.5 w-3.5 text-[#34D399]" />
+                <Sliders className="h-3.5 w-3.5 neural-accent-text" />
                 Acoustic Modifiers
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -2731,7 +2747,7 @@ export function PlayerView({
                   }
                   className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                     carrierMode === 'generative_live'
-                      ? 'border-emerald-400/55 bg-emerald-400/12 text-[#34D399]'
+                      ? 'neural-active-surface neural-accent-text'
                       : 'border-white/10 bg-[#14161A] text-[#A3A39E] hover:text-[#F3F1EC]'
                   }`}
                 >
@@ -2745,10 +2761,10 @@ export function PlayerView({
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="inline-flex items-center gap-1.5 font-medium text-[#D4D4CE]">
-                    <CloudRain className="h-3.5 w-3.5 text-[#34D399]" />
+                    <CloudRain className="h-3.5 w-3.5 neural-accent-text" />
                     Rain Overlay
                   </span>
-                  <div className="flex items-center gap-2 font-mono-tech text-[10px] text-[#34D399]">
+                  <div className="flex items-center gap-2 font-mono-tech text-[10px] neural-accent-text">
                     <span>{rainOverlayPct === null ? 'Auto' : `${rainOverlayPct}%`}</span>
                     {rainOverlayPct !== null && (
                       <button
@@ -2786,7 +2802,7 @@ export function PlayerView({
                   aria-pressed={tuning432}
                   className={`shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 font-mono-tech text-[11px] font-semibold transition ${
                     tuning432
-                      ? 'border-emerald-400/55 bg-emerald-500/15 text-[#34D399]'
+                      ? 'neural-active-surface neural-accent-text'
                       : 'border-white/12 bg-[#14161A] text-[#A3A39E] hover:text-[#F3F1EC]'
                   }`}
                 >
