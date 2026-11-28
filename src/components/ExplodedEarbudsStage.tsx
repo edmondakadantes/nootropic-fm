@@ -254,6 +254,46 @@ export function ExplodedEarbudsStage({
   const [audioChimeEnabled, setAudioChimeEnabled] = useState(false);
 
   const isDay = themeMode === 'daylight';
+  const prevIsDayRef = useRef(isDay);
+  const scrubSecRef = useRef(scrubSec);
+  const isPlayingRef = useRef(isPlaying);
+  scrubSecRef.current = scrubSec;
+  isPlayingRef.current = isPlaying;
+
+  useEffect(() => {
+    if (prevIsDayRef.current === isDay) return;
+    prevIsDayRef.current = isDay;
+    const v = videoRef.current;
+    if (!v) return;
+    const savedTime = Number.isFinite(v.currentTime) && v.currentTime > 0 ? v.currentTime : scrubSecRef.current;
+    const shouldResume = !v.paused || isPlayingRef.current;
+    const restore = () => {
+      try {
+        v.currentTime = savedTime;
+      } catch {
+        // Ignore seek before metadata ready
+      }
+      if (shouldResume) {
+        v.play().catch(() => {});
+      } else {
+        v.pause();
+      }
+    };
+    v.addEventListener('loadedmetadata', restore, { once: true });
+    v.load();
+    return () => v.removeEventListener('loadedmetadata', restore);
+  }, [isDay]);
+
+  const posterSrc = isDay
+    ? '/brand/hardware/earbuds-pro-exploded-3d-day.png'
+    : '/brand/hardware/earbuds-pro-exploded-3d.png';
+  const webmSrc = isDay
+    ? '/brand/hardware/earbuds-pro-3d-assembly-day.webm'
+    : '/brand/hardware/earbuds-pro-3d-assembly.webm';
+  const mp4Src = isDay
+    ? '/brand/hardware/earbuds-pro-3d-assembly-day.mp4'
+    : '/brand/hardware/earbuds-pro-3d-assembly.mp4';
+
   const chapter = EXPLODED_CHAPTERS[activeIdx] ?? EXPLODED_CHAPTERS[0];
   const ActiveIcon = CHAPTER_ICONS[chapter.index] ?? Layers;
 
@@ -464,7 +504,11 @@ export function ExplodedEarbudsStage({
       : Math.max(240, chapter.anchorX - dy);
   const hudEndX =
     chapter.align === 'right' ? Math.min(1060, elbowX + 110) : Math.max(140, elbowX - 110);
-  const strokeColor = chapter.accent === 'cyan' ? '#38BDF8' : '#34D399';
+  const emeraldStroke = isDay ? '#047857' : '#34D399';
+  const cyanStroke = isDay ? '#0284C7' : '#38BDF8';
+  const emeraldDot = isDay ? '#059669' : '#6EE7B7';
+  const cyanDot = isDay ? '#0369A1' : '#7DD3FC';
+  const strokeColor = chapter.accent === 'cyan' ? cyanStroke : emeraldStroke;
   const showLeader = normScrubSec < 10.6;
 
   // Compact preview mode inside SoundSystemsModal.tsx
@@ -472,7 +516,9 @@ export function ExplodedEarbudsStage({
     return (
       <div
         data-testid="exploded-earbuds-compact"
-        className="space-y-3 rounded-2xl border border-emerald-400/35 bg-[#0B0C0E] p-3.5"
+        className={`space-y-3 rounded-2xl border p-3.5 ${
+          isDay ? 'border-emerald-700/30 bg-white shadow-sm' : 'border-emerald-400/35 bg-[#0B0C0E]'
+        }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex min-w-0 items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
@@ -490,7 +536,11 @@ export function ExplodedEarbudsStage({
         </div>
 
         {/* Dedicated 16:9 relative box containing ONLY video + aligned SVG + top HUD */}
-        <div className="exploded-cinema-viewport relative aspect-[16/9] overflow-hidden rounded-xl border border-white/15">
+        <div
+          className={`exploded-cinema-viewport relative aspect-[16/9] overflow-hidden rounded-xl border ${
+            isDay ? 'border-slate-300/80' : 'border-white/15'
+          }`}
+        >
           <video
             ref={videoRef}
             autoPlay
@@ -498,15 +548,15 @@ export function ExplodedEarbudsStage({
             loop
             playsInline
             preload="metadata"
-            poster="/brand/hardware/earbuds-pro-exploded-3d.png"
+            poster={posterSrc}
             onLoadedMetadata={(e) => syncTimelineFromVideo(e.currentTarget)}
             onSeeked={(e) => syncTimelineFromVideo(e.currentTarget)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             className="h-full w-full object-cover block"
           >
-            <source src="/brand/hardware/earbuds-pro-3d-assembly.webm" type="video/webm" />
-            <source src="/brand/hardware/earbuds-pro-3d-assembly.mp4" type="video/mp4" />
+            <source src={webmSrc} type="video/webm" />
+            <source src={mp4Src} type="video/mp4" />
           </video>
 
           <svg
@@ -584,7 +634,11 @@ export function ExplodedEarbudsStage({
 
   // Full-Width Main-Page Stage (heroEmbedded inside Section 1 or standalone section)
   const theaterBlock = (
-    <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-white/15 bg-[#0B0C0E] shadow-2xl">
+    <div
+      className={`overflow-hidden rounded-2xl sm:rounded-3xl border shadow-2xl ${
+        isDay ? 'border-slate-300/85 bg-white shadow-slate-900/10' : 'border-white/15 bg-[#0B0C0E]'
+      }`}
+    >
         {/* Strict 16:9 Positioning Wrapper so SVG 1200x675 aligns 1:1 with video frames */}
         <div className="exploded-cinema-viewport relative aspect-[16/9]">
           <video
@@ -594,7 +648,7 @@ export function ExplodedEarbudsStage({
             loop
             playsInline
             preload="metadata"
-            poster="/brand/hardware/earbuds-pro-exploded-3d.png"
+            poster={posterSrc}
             onLoadedMetadata={(e) => syncTimelineFromVideo(e.currentTarget)}
             onSeeked={(e) => syncTimelineFromVideo(e.currentTarget)}
             onPlay={() => setIsPlaying(true)}
@@ -602,8 +656,8 @@ export function ExplodedEarbudsStage({
             className="h-full w-full object-cover block"
             aria-label="3D Exploded-to-Assembled animation of NootropicFM Earbuds Pro components uniting magnetically"
           >
-            <source src="/brand/hardware/earbuds-pro-3d-assembly.webm" type="video/webm" />
-            <source src="/brand/hardware/earbuds-pro-3d-assembly.mp4" type="video/mp4" />
+            <source src={webmSrc} type="video/webm" />
+            <source src={mp4Src} type="video/mp4" />
           </video>
 
           {/* 60fps Non-Interactive CAD Leader-Line & Reticle Overlay aligned strictly to 16:9 box */}
@@ -632,29 +686,29 @@ export function ExplodedEarbudsStage({
                       cy={item.anchorY}
                       r={isActive ? 17 : 9}
                       fill="none"
-                      stroke={item.accent === 'cyan' ? '#38BDF8' : '#34D399'}
-                      strokeOpacity={isActive ? 0.92 : 0.35}
-                      strokeWidth={isActive ? 2.2 : 1.3}
+                      stroke={item.accent === 'cyan' ? cyanStroke : emeraldStroke}
+                      strokeOpacity={isActive ? (isDay ? 0.96 : 0.92) : (isDay ? 0.48 : 0.35)}
+                      strokeWidth={isActive ? (isDay ? 2.4 : 2.2) : 1.3}
                       strokeDasharray={isActive ? 'none' : '3 3'}
                     />
                     <circle
                       cx={item.anchorX}
                       cy={item.anchorY}
                       r={isActive ? 5.5 : 3.2}
-                      fill={item.accent === 'cyan' ? '#7DD3FC' : '#6EE7B7'}
-                      fillOpacity={isActive ? 1 : 0.6}
+                      fill={item.accent === 'cyan' ? cyanDot : emeraldDot}
+                      fillOpacity={isActive ? 1 : (isDay ? 0.75 : 0.6)}
                     />
                   </g>
                 );
               })}
 
             {showLeader && (
-              <g filter="url(#nfmLaserGlow)">
+              <g filter={isDay ? undefined : 'url(#nfmLaserGlow)'}>
                 <polyline
                   points={`${chapter.anchorX},${chapter.anchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
                   fill="none"
                   stroke={strokeColor}
-                  strokeWidth="2.2"
+                  strokeWidth={isDay ? '2.5' : '2.2'}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
@@ -696,7 +750,11 @@ export function ExplodedEarbudsStage({
         </div>
 
         {/* Dedicated Scrubber Bar OUTSIDE 16:9 SVG Box (0 pointer collision, synced percentage) */}
-        <div className="exploded-cinema-viewport border-t border-white/10 px-4 py-3 sm:px-6">
+        <div
+          className={`exploded-cinema-viewport border-t px-4 py-3 sm:px-6 ${
+            isDay ? 'border-slate-300/80' : 'border-white/10'
+          }`}
+        >
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
               <span className="ehud-accent font-bold uppercase tracking-wider">Inside View (6 Layers)</span>

@@ -551,12 +551,39 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
     await evalJs(`document.querySelector('button[aria-label="Night Mode"]').click()`);
     await new Promise((r) => setTimeout(r, 150));
     await assertShowcaseClean('Showcase Night', false);
+    const nightStage = await evalJs(`(() => {
+      const v = document.querySelector('[data-testid="exploded-earbuds-stage"] video');
+      const s = v?.querySelector('source[type="video/mp4"]');
+      const vp = document.querySelector('[data-testid="exploded-earbuds-stage"] .exploded-cinema-viewport');
+      return {
+        poster: v?.getAttribute('poster') || '',
+        mp4: s?.getAttribute('src') || '',
+        bg: vp ? getComputedStyle(vp).backgroundColor : '',
+      };
+    })()`);
+    assert.ok(nightStage.poster.endsWith('earbuds-pro-exploded-3d.png'), 'Night 3D poster mismatch: ' + nightStage.poster);
+    assert.ok(nightStage.mp4.endsWith('earbuds-pro-3d-assembly.mp4'), 'Night 3D mp4 mismatch: ' + nightStage.mp4);
+    assert.ok(nightStage.bg.includes('5, 8, 12'), 'Night 3D viewport background mismatch: ' + nightStage.bg);
 
     // Audit Daylight Mode contrast + zero warm yellows
     await evalJs(`document.querySelector('button[aria-label="Daylight Mode"]').click()`);
     await new Promise((r) => setTimeout(r, 150));
     assert.equal(await evalJs(`document.documentElement.dataset.theme`), 'daylight');
     await assertShowcaseClean('Showcase Daylight', true);
+    const dayStage = await evalJs(`(() => {
+      const v = document.querySelector('[data-testid="exploded-earbuds-stage"] video');
+      const s = v?.querySelector('source[type="video/mp4"]');
+      const vp = document.querySelector('[data-testid="exploded-earbuds-stage"] .exploded-cinema-viewport');
+      return {
+        poster: v?.getAttribute('poster') || '',
+        mp4: s?.getAttribute('src') || '',
+        bg: vp ? getComputedStyle(vp).backgroundColor : '',
+      };
+    })()`);
+    assert.ok(dayStage.poster.endsWith('earbuds-pro-exploded-3d-day.png'), 'Daylight 3D poster mismatch: ' + dayStage.poster);
+    assert.ok(dayStage.mp4.endsWith('earbuds-pro-3d-assembly-day.mp4'), 'Daylight 3D mp4 mismatch: ' + dayStage.mp4);
+    const dayBgNums = (dayStage.bg.match(/\d+/g) || []).map(Number);
+    assert.ok(dayBgNums.length >= 3 && dayBgNums[0] > 220 && dayBgNums[1] > 220 && dayBgNums[2] > 220, 'Daylight 3D viewport should be bright quartz, got: ' + dayStage.bg);
 
     // Toggle Studio Photo & Acoustic CAD X-Ray modes cleanly, then restore 3D Assembly
     await evalJs(`Array.from(document.querySelectorAll('button')).find((b) => b.innerText.includes('Studio Photo'))?.click()`);

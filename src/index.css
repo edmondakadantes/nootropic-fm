@@ -1203,6 +1203,35 @@ html[data-theme='daylight'] select option {
   color: #7DD3FC !important;
 }
 
+/* Daylight Mode — Optical Frosted Quartz 3D Hardware Theater */
+html[data-theme='daylight'] .exploded-cinema-viewport {
+  color-scheme: light;
+  background-color: #EDF3FA !important;
+  color: #0F172A !important;
+}
+
+html[data-theme='daylight'] .exploded-cinema-viewport .exploded-hud-card {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(5, 150, 105, 0.42) !important;
+  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme='daylight'] .exploded-cinema-viewport .ehud-title {
+  color: #0F172A !important;
+}
+
+html[data-theme='daylight'] .exploded-cinema-viewport .ehud-body {
+  color: #334155 !important;
+}
+
+html[data-theme='daylight'] .exploded-cinema-viewport .ehud-accent {
+  color: #047857 !important;
+}
+
+html[data-theme='daylight'] .exploded-cinema-viewport .ehud-cyan {
+  color: #0369A1 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
   .animate-step,
