@@ -1871,19 +1871,12 @@ test('8. Live Headless Edge CDP E2E Smoke Test against Built App (dist/client)',
     };
 
     // Walk the real platform flow:
-    // StudioHomeView -> Open Precision Check-In -> Optional Beat 1 Priors -> Beat 2 Brain Map -> Beat 3 -> Beat 4 -> Reveal -> PlayerView
+    // Studio Entry (Beat 1 Neuro-Acoustic Profile) -> Beat 2 Brain Map -> Beat 3 -> Beat 4 -> Reveal -> PlayerView
     await waitUntil(
-      `Boolean(document.querySelector('[data-testid="open-precision-checkin"]'))`,
+      `Boolean(document.querySelector('input[type="number"]') && document.querySelector('[data-testid="open-quick-studio"]'))`,
       8000,
-      'StudioHomeView'
+      'Beat 1 Neuro-Acoustic Profile'
     );
-    await evalJs(`document.querySelector('[data-testid="open-precision-checkin"]')?.click()`);
-    await waitUntil(
-      `Boolean(document.querySelector('[aria-label="Interactive 2D Neural State Compass"]'))`,
-      5000,
-      'Beat 2 Compass'
-    );
-    await evalJs(`Array.from(document.querySelectorAll('button')).find((b) => /Add Age & Role Priors/i.test(b.textContent || ''))?.click()`);
 
     await waitUntil(
       `(() => {

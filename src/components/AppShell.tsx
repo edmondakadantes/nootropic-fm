@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sun,
+  Zap,
 } from 'lucide-react';
 import type { UserProfile } from '../../shared/types';
 import type { ResolvedThemeMode } from '../lib/circadianTheme';
@@ -36,6 +37,8 @@ interface AppShellProps {
   onOpenPrivacyModal: () => void;
   installPromptAvailable: boolean;
   onInstallApp: () => void;
+  isQuickStudioActive?: boolean;
+  onToggleQuickStudio?: () => void;
   miniPlayerSlot?: ReactNode;
   children: ReactNode;
 }
@@ -69,6 +72,8 @@ export function AppShell({
   onOpenPrivacyModal,
   installPromptAvailable,
   onInstallApp,
+  isQuickStudioActive = false,
+  onToggleQuickStudio,
   miniPlayerSlot,
   children,
 }: AppShellProps) {
@@ -235,10 +240,39 @@ export function AppShell({
                   <Headphones className="h-3 w-3" />
                   In-Ear Buds Only
                 </button>
+                {onToggleQuickStudio && (
+                  <button
+                    type="button"
+                    data-testid="header-quick-studio"
+                    onClick={onToggleQuickStudio}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono-tech text-[10.5px] font-semibold transition ${
+                      isQuickStudioActive
+                        ? 'border-emerald-400/60 bg-emerald-500/15 text-[#34D399]'
+                        : 'border-white/12 bg-[#131518] text-[#D4D4CE] hover:border-emerald-400/45 hover:text-[#34D399]'
+                    }`}
+                  >
+                    <Zap className="h-3 w-3 text-[#34D399]" />
+                    <span>{isQuickStudioActive ? 'A → B Profile' : 'Quick Studio'}</span>
+                  </button>
+                )}
               </div>
 
-              {/* Right Utility Cluster: Day/Night Segmented Switch + Go Pro pill (desktop) + Single System Pill */}
+              {/* Right Utility Cluster: Day/Night Segmented Switch + Quick Studio (md) + Go Pro pill + System Pill */}
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                {onToggleQuickStudio && (
+                  <button
+                    type="button"
+                    onClick={onToggleQuickStudio}
+                    className={`hidden md:inline-flex lg:hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+                      isQuickStudioActive
+                        ? 'border-emerald-400/60 bg-emerald-500/15 text-[#34D399]'
+                        : 'border-white/12 bg-[#131518] text-[#D4D4CE] hover:border-emerald-400/45 hover:text-[#34D399]'
+                    }`}
+                  >
+                    <Zap className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                    <span>{isQuickStudioActive ? 'A → B Profile' : 'Quick Studio'}</span>
+                  </button>
+                )}
                 <div
                   role="group"
                   aria-label="Display Mode"

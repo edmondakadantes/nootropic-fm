@@ -1023,9 +1023,9 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     );
     await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Stop Proof/i.test(b.innerText || ''))?.click()`);
 
-    // Clicking Open Studio locally updates history URL so reloads remain in Studio Home
+    // Clicking Open Studio locally updates history URL and opens Beat 1 Neuro-Acoustic Profile directly
     await evalJs(`Array.from(document.querySelectorAll('header a')).find(a => /Open Studio/i.test(a.innerText || ''))?.click()`);
-    await waitUntil(`Boolean(document.querySelector('[data-testid="open-precision-checkin"]'))`, 6000, 'Transition Showcase -> StudioHomeView');
+    await waitUntil(`Boolean(document.querySelector('input[type="number"]') && document.querySelector('[data-testid="open-quick-studio"]'))`, 6000, 'Transition Showcase -> CheckInView Beat 1');
     assert.match(await evalJs(`window.location.search`), /surface=studio/);
 
     // =========================================================================
@@ -1050,9 +1050,19 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     });
     await sendCdp('Page.navigate', { url: `http://127.0.0.1:${port}/?surface=studio` });
     await waitUntil(
-      `Boolean(document.querySelector('[data-testid="open-precision-checkin"]'))`,
+      `Boolean(document.querySelector('input[type="number"]') && document.querySelector('[data-testid="continue-anonymous-gdpr"]'))`,
       8000,
-      'StudioHomeView on 375px'
+      'CheckInView Beat 1 on 375px'
+    );
+    await assertNoOverflowAndClippedHeader('Studio Beat 1 375px', 375);
+    await assertContrastWcag('Studio Beat 1 375px');
+
+    // Open Quick Studio (StudioHomeView) to verify 4 instant goal cards + In-Ear Buds Only card, then return into CheckInView Beat 1
+    await evalJs(`document.querySelector('[data-testid="open-quick-studio"]')?.click()`);
+    await waitUntil(
+      `Boolean(document.querySelector('[data-testid="open-precision-checkin"]'))`,
+      6000,
+      'StudioHomeView via Quick Studio 375px'
     );
     const dayOneCount375 = await evalJs(`(() => {
       const labels = ['Deep Flow', 'Sharp Focus', 'Calm Reset', 'Sleep Wind-Down'];
@@ -1068,13 +1078,9 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     await assertNoOverflowAndClippedHeader('StudioHomeView 375px', 375);
     await assertContrastWcag('StudioHomeView 375px');
 
-    // Open Precision Check-In (zero mandatory Beat 1 gate; starts at Beat 2 Compass), then test optional Beat 1 EEA opt-out
+    // Return into CheckInView Beat 1 and test optional EEA opt-out (Age 29, Gender Female, Role Founder, consent unchecked)
     await evalJs(`document.querySelector('[data-testid="open-precision-checkin"]')?.click()`);
-    await waitUntil(`Boolean(document.querySelector('[aria-label="Interactive 2D Neural State Compass"]'))`, 5000, 'Beat 2 direct entry');
-    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Add Age & Role Priors/i.test(b.textContent || ''))?.click()`);
-    await waitUntil(`Boolean(document.querySelector('input[type="number"]'))`, 5000, 'Optional Beat 1 Priors 375px');
-    await assertNoOverflowAndClippedHeader('Studio Beat 1 375px', 375);
-    await assertContrastWcag('Studio Beat 1 375px');
+    await waitUntil(`Boolean(document.querySelector('input[type="number"]'))`, 5000, 'Beat 1 Priors 375px');
 
     // Fill Age 29, Gender Female, Role Founder, LEAVE checkbox UNCHECKED (genuine EEA/GPC opt-out!)
     await evalJs(`(() => {
@@ -1243,6 +1249,8 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     await waitUntil(`Boolean(Array.from(document.querySelectorAll('button')).find(b => /^Pinned$/i.test((b.textContent || '').trim())))`, 4000, 'Study Lab Pin to Studio');
 
     await evalJs(`Array.from(document.querySelectorAll('nav[aria-label="Studio Mobile Navigation"] button')).find(b => /^Studio$/i.test((b.textContent || '').trim()))?.click()`);
+    await waitUntil(`Boolean(document.querySelector('[data-testid="open-quick-studio"]'))`, 4000, 'Studio tab routes to CheckInView');
+    await evalJs(`document.querySelector('[data-testid="open-quick-studio"]')?.click()`);
     await waitUntil(`Boolean(document.body.innerText.includes('Pinned from Study Lab'))`, 4000, 'Pinned protocol visible on Studio Home');
 
     await evalJs(`document.querySelector('[data-testid="system-pill-trigger"]')?.click()`);
@@ -1368,9 +1376,13 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
 
-    // Save Onboarding changes -> cleanly returns to StudioHomeView
+    // Save Onboarding changes -> cleanly lands directly on CheckInView Beat 2 with recognized identity banner
     await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Save Profile Changes/i.test(b.textContent || ''))?.click()`);
-    await waitUntil(`Boolean(document.body.innerText.includes('Elena'))`, 5000, 'OnboardingView save -> StudioHomeView');
+    await waitUntil(
+      `Boolean(document.body.innerText.includes('Welcome back, Elena') && document.querySelector('[aria-label="Interactive 2D Neural State Compass"]'))`,
+      5000,
+      'OnboardingView save -> Recognized CheckInView Beat 2'
+    );
 
     // Open Memory & Research Brain (Insights) on 375px AND 1280px + Admin Dataset Export Modal
     await evalJs(`Array.from(document.querySelectorAll('nav[aria-label="Studio Mobile Navigation"] button')).find(b => /Memory/i.test(b.textContent || ''))?.click()`);
@@ -1697,8 +1709,8 @@ test('Headless Edge E2E: PlayerView suspended-AudioContext autoplay recovery + d
 
     await sendCdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
     await sendCdp('Page.navigate', { url: `http://127.0.0.1:${port}/?surface=studio` });
-    await waitUntil(`Boolean(document.querySelector('[data-testid="open-precision-checkin"]'))`, 8000, 'StudioHomeView');
-    await evalJs(`document.querySelector('[data-testid="open-precision-checkin"]')?.click()`);
+    await waitUntil(`Boolean(document.querySelector('[data-testid="continue-anonymous-gdpr"]'))`, 8000, 'Beat 1 CheckInView');
+    await evalJs(`document.querySelector('[data-testid="continue-anonymous-gdpr"]')?.click()`);
     await waitUntil(`Boolean(document.querySelector('[aria-label="Interactive 2D Neural State Compass"]'))`, 5000, 'Beat 2');
     await evalJs(`document.querySelector('button[data-landmark="true"]')?.click()`);
     await waitUntil(`(() => {
@@ -1755,8 +1767,8 @@ test('Headless Edge E2E: PlayerView suspended-AudioContext autoplay recovery + d
 
     // Also verify tapping the Play button directly (rather than the banner) while AudioContext is suspended does NOT self-pause
     await sendCdp('Page.reload', { ignoreCache: false });
-    await waitUntil(`Boolean(document.querySelector('[data-testid="open-precision-checkin"]'))`, 8000, 'Reload StudioHomeView for Play-button autoplay test');
-    await evalJs(`document.querySelector('[data-testid="open-precision-checkin"]')?.click()`);
+    await waitUntil(`Boolean(document.querySelector('[data-testid="continue-anonymous-gdpr"]'))`, 8000, 'Reload Beat 1 for Play-button autoplay test');
+    await evalJs(`document.querySelector('[data-testid="continue-anonymous-gdpr"]')?.click()`);
     await waitUntil(`Boolean(document.querySelector('[aria-label="Interactive 2D Neural State Compass"]'))`, 5000, 'Beat 2 (Play-button test)');
     await evalJs(`document.querySelector('button[data-landmark="true"]')?.click()`);
     await waitUntil(`(() => {

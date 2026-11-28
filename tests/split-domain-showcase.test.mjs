@@ -579,12 +579,12 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
       assert.ok(!href.includes('launch=') && !href.includes('target='), `Expected onboarding link without player skip, got: ${href}`);
     }
 
-    // 2. Verify entering Audio Studio opens the Studio Home cockpit (NOT skipping straight to PlayerView)
+    // 2. Verify entering Audio Studio opens CheckInView Beat 1 (Neuro-Acoustic Profile, NOT skipping straight to PlayerView)
     await sendCdp('Page.navigate', { url: `http://127.0.0.1:${port}/?surface=studio` });
     await waitUntil(
-      `Boolean(document.body && document.body.innerText && document.body.innerText.includes('Study Lab') && !document.body.innerText.includes('ORBITAL PHASE-RING') && document.querySelector('[data-testid="open-precision-checkin"]'))`,
+      `Boolean(document.body && document.body.innerText && document.body.innerText.includes('Study Lab') && !document.body.innerText.includes('ORBITAL PHASE-RING') && document.querySelector('input[type="number"]') && document.querySelector('[data-testid="open-quick-studio"]'))`,
       8000,
-      'StudioHomeView rendered on Studio entry'
+      'CheckInView Beat 1 rendered on Studio entry'
     );
     assert.equal(await evalJs(`document.body.innerText.includes('Pause Session')`), false);
 

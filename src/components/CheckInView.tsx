@@ -159,7 +159,9 @@ export function CheckInView({
   const presetMicro = initialPreset
     ? NEURAL_MICRO_STATES.find((s) => s.id === initialPreset.microStateId) ?? null
     : null;
-  const [beat, setBeat] = useState<1 | 2 | 3 | 4>(initialPreset ? 4 : 2);
+  const [beat, setBeat] = useState<1 | 2 | 3 | 4>(
+    initialPreset ? 4 : onboardingComplete ? 2 : 1
+  );
 
   // Beat 1: Neural Identity & Demographics (ZERO pre-filled fields until real Onboarding is completed!)
   const [introText, setIntroText] = useState('');
@@ -239,13 +241,13 @@ export function CheckInView({
       setRole(profile.role === 'driver' ? 'knowledge_worker' : profile.role);
       setOccupationLabel(profile.occupationLabel ?? '');
       setResearchConsent(profile.researchConsent);
-      setBeat((prev) => (prev === 1 ? 2 : prev));
+      setBeat((prev) => (prev === 1 ? (initialPreset ? 4 : 2) : prev));
     } else if (!profile) {
       setAgeInput('');
       setGender(null);
       setRole(null);
       setOccupationLabel('');
-      setBeat((prev) => (prev === 1 ? (initialPreset ? 4 : 2) : prev));
+      setBeat(initialPreset ? 4 : 1);
     }
   }, [profile?.id, onboardingComplete, initialPreset]);
 
@@ -559,8 +561,8 @@ export function CheckInView({
     }
   };
 
-  const totalBeats = 3;
-  const visibleStepNum = beat === 1 ? 1 : Math.max(1, beat - 1);
+  const totalBeats = isFirstVisit ? 4 : 3;
+  const visibleStepNum = isFirstVisit ? beat : beat === 1 ? 1 : Math.max(1, beat - 1);
   const presetDurations = [15, 20, 30, 40, 60];
   const durationOptions = presetDurations.includes(durationMin)
     ? presetDurations
@@ -568,16 +570,17 @@ export function CheckInView({
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col items-center space-y-5">
-      {/* Studio Top Return + Optional Local-Only Priors Pill */}
+      {/* Top Action Bar: Quick Studio 1-Tap Presets + Optional Profile Return */}
       <div className="flex w-full flex-wrap items-center justify-between gap-2">
         {onBackToStudio ? (
           <button
             type="button"
+            data-testid="open-quick-studio"
             onClick={onBackToStudio}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#131518] px-3 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:border-emerald-400/50 hover:text-[#F3F1EC]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#131518] px-3 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:border-emerald-400/50 hover:text-[#34D399]"
           >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#34D399]" />
-            <span>Back to Studio</span>
+            <Zap className="h-3.5 w-3.5 text-[#34D399]" />
+            <span>Quick Studio · 1-Tap Presets</span>
           </button>
         ) : (
           <span />
@@ -586,10 +589,10 @@ export function CheckInView({
           <button
             type="button"
             onClick={() => setBeat(1)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#131518] px-3 py-1.5 font-mono-tech text-[10.5px] font-medium text-[#A3A39E] transition hover:border-emerald-400/45 hover:text-[#34D399]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#131518] px-3 py-1.5 font-mono-tech text-[10.5px] font-medium text-[#D4D4CE] transition hover:border-emerald-400/45 hover:text-[#34D399]"
           >
             <UserCog className="h-3.5 w-3.5 text-[#34D399]" />
-            <span>Local-Only · Optional: Add Age &amp; Role Priors</span>
+            <span>Set Neuro-Acoustic Profile (Step 1)</span>
           </button>
         )}
       </div>
@@ -861,13 +864,13 @@ export function CheckInView({
         {beat === 1 && (
           <>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#F3F1EC] sm:text-4xl leading-[1.12]">
-              Welcome to <span className="text-[#34D399]">nootropic.fm.</span>
+              Build your <span className="text-[#34D399]">Neuro-Acoustic Profile.</span>
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#A3A39E] sm:text-base">
-              How the human mind responds to sound is still largely unexplored. Share your age,
-              gender, and role so the <strong className="text-[#F3F1EC]">nootropic.fm</strong> AI
-              can test published acoustic studies from how you feel to where you want to arrive —
-              and learn how to tune your mind at its peak.
+              Share who you are, your age, and your craft so the{' '}
+              <strong className="text-[#F3F1EC]">nootropic.fm</strong> AI calibrates acoustic
+              studies from how you feel right now (A) to where you want to arrive (B) — and
+              adapts as it learns your mind.
             </p>
           </>
         )}
@@ -981,7 +984,7 @@ export function CheckInView({
         <div key="beat-1" className="animate-step glass-stage w-full rounded-2xl p-5 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="font-mono-tech uppercase tracking-[0.14em] text-[#34D399]">
-              01 / 04 · Create Your Neural Identity (Saved Once)
+              01 / 04 · Neuro-Acoustic Profile (Calibrated Once)
             </span>
             <button
               type="button"
@@ -1202,25 +1205,37 @@ export function CheckInView({
             </div>
           )}
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setBeat(initialPreset ? 4 : 2)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#141518] px-4 py-4 text-xs font-medium text-[#D4D4CE] hover:border-white/25 hover:text-[#F3F1EC]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Skip Priors
-            </button>
+          <div className="space-y-3">
             <button
               type="button"
               onClick={handleAdvanceFromBeat1}
-              className="btn-aurora flex flex-1 items-center justify-center gap-2 rounded-xl px-6 py-4 text-sm font-semibold sm:text-base"
+              className="btn-aurora flex w-full items-center justify-center gap-2 rounded-xl px-6 py-4 text-sm font-semibold sm:text-base"
             >
               {initialPreset && selectedMicroState && neuralCoords
                 ? 'Continue: Choose Music Style'
                 : 'Continue: Current State'}
               <ArrowRight className="h-5 w-5" />
             </button>
+
+            <div className="text-center">
+              <button
+                type="button"
+                data-testid="continue-anonymous-gdpr"
+                onClick={() => {
+                  setConsentTouched(true);
+                  setResearchConsent(false);
+                  setAgeError(null);
+                  setBeat(initialPreset ? 4 : 2);
+                }}
+                className={`font-mono-tech text-[11px] underline underline-offset-4 transition ${
+                  themeMode === 'daylight'
+                    ? 'text-slate-600 decoration-slate-400 hover:text-slate-900'
+                    : 'text-[#A3A39E] decoration-white/25 hover:text-[#F3F1EC]'
+                }`}
+              >
+                Prefer strict GDPR anonymous mode without profile priors? Continue local-only →
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1273,27 +1288,25 @@ export function CheckInView({
           {stateError && <p className="text-xs font-medium text-amber-300">{stateError}</p>}
 
           <div className="flex items-center gap-2.5">
-            {onBackToStudio ? (
+            {isFirstVisit ? (
+              <button
+                type="button"
+                onClick={() => setBeat(1)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#141518] px-4 py-4 text-xs font-medium text-[#D4D4CE] hover:border-white/25 hover:text-[#F3F1EC]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Step 1 · Profile
+              </button>
+            ) : onBackToStudio ? (
               <button
                 type="button"
                 onClick={onBackToStudio}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#141518] px-4 py-4 text-xs font-medium text-[#D4D4CE] hover:border-white/25 hover:text-[#F3F1EC]"
               >
-                <ArrowLeft className="h-4 w-4" />
-                Studio
+                <Zap className="h-4 w-4 text-[#34D399]" />
+                Quick Studio
               </button>
-            ) : (
-              isFirstVisit && (
-                <button
-                  type="button"
-                  onClick={() => setBeat(1)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-[#141518] px-4 py-4 text-xs font-medium text-[#D4D4CE] hover:border-white/25 hover:text-[#F3F1EC]"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  Priors
-                </button>
-              )
-            )}
+            ) : null}
             <button
               type="button"
               onClick={handleAdvanceFromBeat2}

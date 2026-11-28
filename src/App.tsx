@@ -183,7 +183,7 @@ export default function App() {
   const hasInitialStoredProfile = Boolean(getStoredProfileAuth()?.profileId);
 
   const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>(() => resolveSurfaceMode());
-  const [screen, setScreen] = useState<Screen>('studio_home');
+  const [screen, setScreen] = useState<Screen>('checkin');
   const [checkinResetNonce, setCheckinResetNonce] = useState(0);
   const [booting, setBooting] = useState(hasInitialHashSync);
   const [runtimeConfig, setRuntimeConfig] = useState<AppRuntimeConfig | null>(null);
@@ -443,7 +443,7 @@ export default function App() {
           );
           await configPromise;
           setBooting(false);
-          setScreen('studio_home');
+          setScreen('checkin');
           return;
         } catch {
           setErrorBanner('Scanned QR Sync Key was invalid or already erased.');
@@ -664,7 +664,9 @@ export default function App() {
     saveStoredProfileAuth(saved.id, profileToken, issuedCode ?? syncCode ?? undefined);
     if (issuedCode) setSyncCode(issuedCode);
     setProfile(saved);
-    setScreen('studio_home');
+    setSelectedPreset(null);
+    setCheckinResetNonce((n) => n + 1);
+    setScreen('checkin');
   };
 
   const handleLaunchUnifiedSession = async (payload: {
@@ -1019,7 +1021,7 @@ export default function App() {
           : 'default'
       );
       setCheckinResetNonce((n) => n + 1);
-      setScreen(preset ? 'checkin' : 'studio_home');
+      setScreen('checkin');
     },
     [handleLaunchDirectRecommendation, profile]
   );
@@ -1080,8 +1082,9 @@ export default function App() {
               if (activeRec && sessionDisplay === 'full') {
                 setScreen('player');
               } else {
+                setSelectedPreset(null);
                 setFieldMood('default');
-                setScreen('studio_home');
+                setScreen('checkin');
               }
               return;
             }
@@ -1135,6 +1138,16 @@ export default function App() {
             await installPrompt.prompt();
             await installPrompt.userChoice;
             setInstallPrompt(null);
+          }}
+          isQuickStudioActive={screen === 'studio_home'}
+          onToggleQuickStudio={() => {
+            if (activeRec && screen === 'player') {
+              setSessionDisplay('minimized');
+            }
+            setSelectedPreset(null);
+            setFieldMood('default');
+            setScreen((prev) => (prev === 'studio_home' ? 'checkin' : 'studio_home'));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           miniPlayerSlot={
             hasMinimizedPlayer && activeRec ? (

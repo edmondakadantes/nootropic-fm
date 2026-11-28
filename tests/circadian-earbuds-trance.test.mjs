@@ -570,7 +570,11 @@ test('Headless Edge: Daylight/Night segmented switch, persistence across reload,
     await waitUntil(`Boolean(document.querySelector('button[aria-label="Daylight Mode"]'))`, 8000, 'reload Daylight');
     assert.equal(await evalJs(`document.documentElement.dataset.theme`), 'daylight');
 
-    // StudioHomeView contrast + layout check in Daylight Mode (1440px Desktop & 375px Mobile)
+    // Daylight Beat 1 (Neuro-Acoustic Profile on Studio entry), then toggle Quick Studio (StudioHomeView) & verify 1440px & 375px
+    await waitUntil(`Boolean(document.querySelector('input[type="number"]') && document.querySelector('[data-testid="open-quick-studio"]'))`, 5000, 'Daylight CheckInView Beat 1');
+    await assertContrastClean('Daylight Beat 1 1440px');
+    await assertDaylightLayoutAndSurfaces('Daylight Beat 1 1440px', 1440);
+    await evalJs(`document.querySelector('[data-testid="open-quick-studio"]')?.click()`);
     await waitUntil(`Boolean(document.querySelector('[data-testid="open-precision-checkin"]'))`, 5000, 'Daylight StudioHomeView');
     await assertContrastClean('Daylight StudioHomeView 1440px');
     await assertDaylightLayoutAndSurfaces('Daylight StudioHomeView 1440px', 1440);
@@ -582,11 +586,9 @@ test('Headless Edge: Daylight/Night segmented switch, persistence across reload,
     await saveDaylightShot('daylight_studio_home_375.png');
     await sendCdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
-    // Open Precision Check-In (starts at Beat 2 with zero Beat 1 wall), then open optional Beat 1 Priors
+    // Return from Quick Studio into CheckInView Beat 1 -> fill profile -> Beat 2
     await evalJs(`document.querySelector('[data-testid="open-precision-checkin"]')?.click()`);
-    await waitUntil(`Boolean(document.querySelector('[aria-label="Interactive 2D Neural State Compass"]'))`, 5000, 'Beat 2');
-    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Add Age & Role Priors/i.test(b.textContent || ''))?.click()`);
-    await waitUntil(`Boolean(document.querySelector('input[type="number"]'))`, 5000, 'Optional Beat 1 Priors');
+    await waitUntil(`Boolean(document.querySelector('input[type="number"]'))`, 5000, 'Beat 1 Neuro-Acoustic Profile');
     await assertContrastClean('Daylight Beat 1');
 
     // Walk to Beat 2 (2D Brain Map) -> verify contrast + visible studio-grid stroke
