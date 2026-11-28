@@ -60,7 +60,7 @@ const DEMO_MODES: Array<{
     label: 'Regular "Blind" Music',
     badge: 'NO FOCUS RHYTHM',
     detail:
-      'Smooth ordinary music — pleasant to hear, but completely static with zero focus-guiding pulse.',
+      'Smooth ordinary music — pleasant to hear, but static with zero focus-guiding pulse.',
   },
   {
     id: 'signature_6x40',
@@ -68,7 +68,7 @@ const DEMO_MODES: Array<{
     label: 'NootropicFM Focus Pulse',
     badge: '6×40 HZ SIGNATURE',
     detail:
-      'Hear the gentle rhythmic pulse woven inside the warm chord — guiding busy thoughts into one steady flow.',
+      'Hear the gentle rhythmic pulse woven inside the warm chord — guiding busy thoughts into steady flow.',
   },
   {
     id: 'huggins_600',
@@ -76,7 +76,7 @@ const DEMO_MODES: Array<{
     label: '3D Earbud Seal Check',
     badge: 'LEFT / RIGHT TEST',
     detail:
-      'Hear a soft chime floating inside the gentle rain-like sound? Your earbuds have a clean 3D seal ready for full sessions.',
+      'Hear a soft chime floating inside gentle rain? Your earbuds have a clean 3D seal ready for full sessions.',
   },
 ];
 
@@ -256,10 +256,10 @@ export function FlagshipShowcaseView({
 
       ctx.save();
       ctx.scale(dpr, dpr);
-      ctx.fillStyle = isDay ? '#F4F8FB' : '#030706';
+      ctx.fillStyle = isDay ? '#FFFFFF' : '#030706';
       ctx.fillRect(0, 0, w, h);
 
-      ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.10)' : 'rgba(52, 211, 153, 0.14)';
+      ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.08)' : 'rgba(52, 211, 153, 0.14)';
       ctx.lineWidth = 1;
       for (let gx = 1; gx < 8; gx++) {
         const x = Math.round((gx / 8) * w) + 0.5;
@@ -277,7 +277,7 @@ export function FlagshipShowcaseView({
       }
 
       const midY = h * 0.5;
-      ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.22)' : 'rgba(52, 211, 153, 0.22)';
+      ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.16)' : 'rgba(52, 211, 153, 0.22)';
       ctx.beginPath();
       ctx.moveTo(0, Math.round(midY) + 0.5);
       ctx.lineTo(w, Math.round(midY) + 0.5);
@@ -410,96 +410,99 @@ export function FlagshipShowcaseView({
   const scrollToWaitlistWithProduct = (code: SoundSystemProductCode) => {
     setSelectedProduct(code);
     setReservedQueue(null);
-    const el = document.getElementById('waitlist-form');
+    const el = document.getElementById('waitlist') ?? document.getElementById('waitlist-form');
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   const studioRootUrl = buildStudioUrl();
 
   return (
-    <div className="min-h-dvh flex flex-col">
-      {/* Precision Flagship Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0A0B0C]/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3.5">
+    <div className="apple-showcase-canvas relative z-10 min-h-dvh flex flex-col">
+      {/* Apple-Style Translucent Global Navigation Bar */}
+      <header
+        className={`sticky top-0 z-30 border-b backdrop-blur-2xl ${
+          isDay
+            ? 'border-slate-900/[0.08] bg-white/90 text-[#0F172A]'
+            : 'border-white/[0.08] bg-[#05080C]/88 text-[#F5F5F7]'
+        }`}
+      >
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-4 md:px-6 sm:py-3">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="group flex shrink-0 items-center gap-2.5 text-left"
+            className="group flex shrink-0 items-center gap-2 text-left sm:gap-2.5"
             title="nootropic.fm · Hardware & Psychoacoustic Architecture"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#131518] text-[#34D399] sm:h-9 sm:w-9">
+            <div
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-9 sm:w-9 ${
+                isDay
+                  ? 'border-slate-900/12 bg-[#F5F5F7] text-[#047857]'
+                  : 'border-white/15 bg-[#0F1520] text-[#34D399]'
+              }`}
+            >
               <Radio className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </div>
             <div className="whitespace-nowrap">
-              <div className="font-display text-sm font-bold tracking-tight text-[#F3F1EC] leading-none sm:text-base">
-                nootropic<span className="text-[#34D399]">.fm</span>
+              <div
+                className={`font-display text-sm font-bold tracking-tight leading-none sm:text-base ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
+                nootropic<span className={isDay ? 'text-[#047857]' : 'text-[#34D399]'}>.fm</span>
               </div>
-              <div className="mt-0.5 text-[9px] font-mono-tech uppercase tracking-[0.14em] text-[#34D399]/85 sm:text-[10px]">
+              <div
+                className={`mt-0.5 text-[9px] font-mono-tech uppercase tracking-[0.14em] sm:text-[10px] ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
                 Neural Tuning AI
               </div>
             </div>
           </button>
 
           <nav className="hidden items-center gap-1 xl:flex" aria-label="Showcase Sections">
-            <a
-              href="#hardware"
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:bg-white/[0.05] hover:text-[#F3F1EC]"
-            >
-              Earbuds
-            </a>
-            <a
-              href="#demo"
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:bg-white/[0.05] hover:text-[#F3F1EC]"
-            >
-              30s Proof
-            </a>
-            <a
-              href="/science/"
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:bg-white/[0.05] hover:text-[#F3F1EC]"
-            >
-              Science
-            </a>
-            <a
-              href="/compare/"
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:bg-white/[0.05] hover:text-[#F3F1EC]"
-            >
-              Compare
-            </a>
-            <a
-              href="#pricing"
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:bg-white/[0.05] hover:text-[#F3F1EC]"
-            >
-              Pricing
-            </a>
-            <a
-              href="/investors/"
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:bg-white/[0.05] hover:text-[#F3F1EC]"
-            >
-              Investors
-            </a>
-            <a
-              href="/contact/"
-              className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:bg-white/[0.05] hover:text-[#F3F1EC]"
-            >
-              Contact
-            </a>
+            {[
+              { href: '#hardware', label: 'Earbuds' },
+              { href: '#demo', label: '30s Proof' },
+              { href: '/science/', label: 'Science' },
+              { href: '/compare/', label: 'Compare' },
+              { href: '#pricing', label: 'Pricing' },
+              { href: '/investors/', label: 'Investors' },
+              { href: '/contact/', label: 'Contact' },
+            ].map((item) => (
+              <a
+                key={item.label}
+                href={item.href}
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  isDay
+                    ? 'text-[#334155] hover:bg-[#F5F5F7] hover:text-[#0F172A]'
+                    : 'text-[#CBD5E1] hover:bg-white/[0.06] hover:text-white'
+                }`}
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 md:gap-2">
             <div
               role="group"
               aria-label="Display Mode"
-              className="inline-flex shrink-0 items-center rounded-lg border border-white/12 bg-[#131518] p-0.5 text-[11px] font-semibold"
+              className={`inline-flex shrink-0 items-center rounded-full border p-0.5 text-[11px] font-semibold ${
+                isDay
+                  ? 'border-slate-900/12 bg-[#F5F5F7]'
+                  : 'border-white/12 bg-[#0F1520]'
+              }`}
             >
               <button
                 type="button"
                 onClick={() => onSetThemeMode('daylight')}
                 aria-pressed={themeMode === 'daylight'}
                 aria-label="Daylight Mode"
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 sm:px-2 ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-1 md:px-2.5 transition ${
                   themeMode === 'daylight'
-                    ? 'bg-[#22252A] text-[#F3F1EC]'
-                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
+                    ? 'bg-[#0F172A] text-white shadow-xs'
+                    : 'text-[#94A3B8] hover:text-white'
                 }`}
               >
                 <Sun className="h-3.5 w-3.5 shrink-0" />
@@ -510,10 +513,12 @@ export function FlagshipShowcaseView({
                 onClick={() => onSetThemeMode('night')}
                 aria-pressed={themeMode === 'night'}
                 aria-label="Night Mode"
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 sm:px-2 ${
+                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-1 md:px-2.5 transition ${
                   themeMode === 'night'
-                    ? 'bg-emerald-500/15 text-[#34D399]'
-                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
+                    ? 'bg-emerald-500/20 text-[#34D399]'
+                    : isDay
+                      ? 'text-[#334155] hover:text-[#0F172A]'
+                      : 'text-[#94A3B8] hover:text-white'
                 }`}
               >
                 <Moon className="h-3.5 w-3.5 shrink-0" />
@@ -524,7 +529,11 @@ export function FlagshipShowcaseView({
             <button
               type="button"
               onClick={onOpenProModal}
-              className="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-[#34D399] transition hover:bg-emerald-500/20 sm:inline-flex"
+              className={`hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-semibold transition sm:inline-flex md:px-3 ${
+                isDay
+                  ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46] hover:bg-[#D5F2E6]'
+                  : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399] hover:bg-emerald-500/20'
+              }`}
             >
               <Crown className="h-3.5 w-3.5 shrink-0" />
               <span>{profile?.planTier === 'pro' ? 'PRO' : 'Go Pro'}</span>
@@ -533,7 +542,11 @@ export function FlagshipShowcaseView({
             <button
               type="button"
               onClick={onOpenIdentityModal}
-              className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-white/12 bg-[#131518] px-2.5 py-1.5 text-xs font-medium text-[#D4D4CE] transition hover:border-white/25 hover:text-[#F3F1EC] sm:inline-flex"
+              className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-medium transition sm:inline-flex md:px-3 ${
+                isDay
+                  ? 'border-slate-900/12 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/25'
+                  : 'border-white/12 bg-[#0F1520] text-[#E2E8F0] hover:border-white/25 hover:text-white'
+              }`}
               title="Sync or Restore Neural Pass"
             >
               {profile ? (
@@ -543,7 +556,11 @@ export function FlagshipShowcaseView({
                 </>
               ) : (
                 <>
-                  <KeyRound className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                  <KeyRound
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      isDay ? 'text-[#047857]' : 'text-[#34D399]'
+                    }`}
+                  />
                   <span>Sync QR</span>
                 </>
               )}
@@ -552,7 +569,7 @@ export function FlagshipShowcaseView({
             <a
               href={studioRootUrl}
               onClick={(e) => handleStudioNavigate(e)}
-              className="btn-aurora inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold sm:gap-1.5 sm:px-3"
+              className="btn-aurora inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold sm:gap-1.5 md:px-4"
             >
               <span>Open Studio</span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -560,57 +577,46 @@ export function FlagshipShowcaseView({
           </div>
         </div>
 
-        {/* Compact & Tablet Quick-Access Strip (<1280px) — 1-tap navigation to every showcase section & institutional page */}
+        {/* Compact & Tablet Quick-Access Strip (<1280px) */}
         <nav
-          className="flex items-center gap-1.5 overflow-x-auto border-t border-white/[0.06] px-3 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:hidden"
+          className={`flex items-center gap-1.5 overflow-x-auto border-t px-3 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden xl:hidden ${
+            isDay ? 'border-slate-900/[0.06]' : 'border-white/[0.06]'
+          }`}
           aria-label="Mobile Showcase Sections"
         >
-          <a
-            href="#hardware"
-            className="shrink-0 whitespace-nowrap rounded-md border border-white/10 bg-[#131518] px-2.5 py-1 text-[11px] font-medium text-[#D4D4CE]"
-          >
-            Earbuds
-          </a>
-          <a
-            href="#demo"
-            className="shrink-0 whitespace-nowrap rounded-md border border-white/10 bg-[#131518] px-2.5 py-1 text-[11px] font-medium text-[#D4D4CE]"
-          >
-            30s Proof
-          </a>
-          <a
-            href="/science/"
-            className="shrink-0 whitespace-nowrap rounded-md border border-white/10 bg-[#131518] px-2.5 py-1 text-[11px] font-medium text-[#D4D4CE]"
-          >
-            Science
-          </a>
-          <a
-            href="/compare/"
-            className="shrink-0 whitespace-nowrap rounded-md border border-white/10 bg-[#131518] px-2.5 py-1 text-[11px] font-medium text-[#D4D4CE]"
-          >
-            Compare
-          </a>
-          <a
-            href="#pricing"
-            className="shrink-0 whitespace-nowrap rounded-md border border-white/10 bg-[#131518] px-2.5 py-1 text-[11px] font-medium text-[#D4D4CE]"
-          >
-            Pricing
-          </a>
-          <a
-            href="/investors/"
-            className="shrink-0 whitespace-nowrap rounded-md border border-emerald-400/25 bg-emerald-500/[0.07] px-2.5 py-1 text-[11px] font-semibold text-[#34D399]"
-          >
-            Investors
-          </a>
-          <a
-            href="/contact/"
-            className="shrink-0 whitespace-nowrap rounded-md border border-white/10 bg-[#131518] px-2.5 py-1 text-[11px] font-medium text-[#D4D4CE]"
-          >
-            Contact
-          </a>
+          {[
+            { href: '#hardware', label: 'Earbuds' },
+            { href: '#demo', label: '30s Proof' },
+            { href: '/science/', label: 'Science' },
+            { href: '/compare/', label: 'Compare' },
+            { href: '#pricing', label: 'Pricing' },
+            { href: '/investors/', label: 'Investors', accent: true },
+            { href: '/contact/', label: 'Contact' },
+          ].map((item) => (
+            <a
+              key={item.label}
+              href={item.href}
+              className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                item.accent
+                  ? isDay
+                    ? 'border-emerald-700/30 bg-[#E6F7F0] font-semibold text-[#065F46]'
+                    : 'border-emerald-400/25 bg-emerald-500/[0.08] font-semibold text-[#34D399]'
+                  : isDay
+                    ? 'border-slate-900/10 bg-[#F5F5F7] text-[#1E293B]'
+                    : 'border-white/10 bg-[#0F1520] text-[#CBD5E1]'
+              }`}
+            >
+              {item.label}
+            </a>
+          ))}
           <button
             type="button"
             onClick={onOpenProModal}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-[#34D399] sm:hidden"
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold sm:hidden ${
+              isDay
+                ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46]'
+                : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
+            }`}
           >
             <Crown className="h-3 w-3 shrink-0" />
             <span>{profile?.planTier === 'pro' ? 'PRO' : 'Go Pro'}</span>
@@ -618,90 +624,110 @@ export function FlagshipShowcaseView({
           <button
             type="button"
             onClick={onOpenIdentityModal}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/10 bg-[#131518] px-2.5 py-1 text-[11px] font-medium text-[#D4D4CE] sm:hidden"
+            className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium sm:hidden ${
+              isDay
+                ? 'border-slate-900/10 bg-[#F5F5F7] text-[#1E293B]'
+                : 'border-white/10 bg-[#0F1520] text-[#CBD5E1]'
+            }`}
           >
-            <KeyRound className="h-3 w-3 text-[#34D399]" />
+            <KeyRound
+              className={`h-3 w-3 ${isDay ? 'text-[#047857]' : 'text-[#34D399]'}`}
+            />
             <span>{profile ? 'Pass' : 'Sync QR'}</span>
           </button>
         </nav>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-10 px-3 py-2.5 sm:space-y-14 sm:px-6 sm:py-5">
-        {/* SECTION 1: UNIFIED ABOVE-THE-FOLD 3D EXPLODED ASSEMBLY HERO */}
-        <section className="glass-stage animate-rise rounded-3xl p-3.5 sm:p-6 lg:p-8 space-y-2.5 sm:space-y-4">
-          {/* Row 1: Eyebrow + 3-Way Hardware Inspection Switcher */}
+      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-14 px-3.5 pt-3 pb-12 sm:space-y-24 sm:px-6 sm:pt-7">
+        {/* SECTION 1: APPLE KEYNOTE ABOVE-THE-FOLD HERO + FULL-BLEED 3D STAGE */}
+        <section className="animate-rise space-y-3 sm:space-y-6">
+          {/* Row 1: Clean Typographic Eyebrow + Segmented Hardware Inspection Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono-tech text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#34D399] sm:text-[10px] sm:px-3 sm:py-1">
-              <Headphones className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-              <span className="truncate">ORBITAL PHASE-RING WIRELESS · READS YOUR PULSE &amp; STRESS IN-EAR</span>
+            <div
+              className={`inline-flex max-w-full items-center gap-1.5 font-mono-tech text-[9.5px] font-bold uppercase tracking-[0.14em] sm:text-[10.5px] ${
+                isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+              }`}
+            >
+              <Headphones className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                ORBITAL PHASE-RING WIRELESS · READS YOUR PULSE &amp; STRESS IN-EAR
+              </span>
             </div>
 
             <div
               role="group"
               aria-label="Earbuds Pro Inspection Mode"
-              className="inline-flex flex-wrap rounded-lg border border-white/15 bg-[#131518] p-0.5 text-[10.5px] font-semibold sm:text-[11px]"
+              className={`inline-flex flex-wrap rounded-full border p-0.5 text-[10.5px] font-semibold sm:text-[11px] ${
+                isDay
+                  ? 'border-slate-900/10 bg-[#F5F5F7]'
+                  : 'border-white/12 bg-[#0F1520]'
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => setHeroView('3d')}
-                aria-pressed={heroView === '3d'}
-                className={`rounded-md px-2 py-1 sm:px-2.5 ${
-                  heroView === '3d'
-                    ? 'bg-[#22252A] text-[#F3F1EC]'
-                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
-                }`}
-              >
-                3D Assembly
-              </button>
-              <button
-                type="button"
-                onClick={() => setHeroView('photo')}
-                aria-pressed={heroView === 'photo'}
-                className={`rounded-md px-2 py-1 sm:px-2.5 ${
-                  heroView === 'photo'
-                    ? 'bg-[#22252A] text-[#F3F1EC]'
-                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
-                }`}
-              >
-                Studio Photo
-              </button>
-              <button
-                type="button"
-                onClick={() => setHeroView('xray')}
-                aria-pressed={heroView === 'xray'}
-                className={`rounded-md px-2 py-1 sm:px-2.5 ${
-                  heroView === 'xray'
-                    ? 'bg-[#22252A] text-[#F3F1EC]'
-                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
-                }`}
-              >
-                Acoustic CAD X-Ray
-              </button>
+              {(
+                [
+                  { id: '3d', label: '3D Assembly' },
+                  { id: 'photo', label: 'Studio Photo' },
+                  { id: 'xray', label: 'Acoustic CAD X-Ray' },
+                ] as const
+              ).map((tab) => {
+                const active = heroView === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setHeroView(tab.id)}
+                    aria-pressed={active}
+                    className={`rounded-full px-2.5 py-1 transition sm:px-3.5 ${
+                      active
+                        ? isDay
+                          ? 'bg-[#0F172A] text-white shadow-xs'
+                          : 'bg-[#1D2736] text-white'
+                        : isDay
+                          ? 'text-[#334155] hover:text-[#0F172A]'
+                          : 'text-[#94A3B8] hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Row 2: Compact Above-the-Fold Value Proposition + Direct CTAs */}
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl space-y-1">
-              <h1 className="font-display text-[21px] leading-[1.12] font-bold tracking-tight text-[#F3F1EC] sm:text-3xl lg:text-[38px] lg:leading-[1.08]">
+          {/* Row 2: Monumental Apple Keynote Typography + 2 Primary CTAs (Zero Box-in-Box) */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+            <div className="max-w-[760px] space-y-1.5 sm:space-y-2.5">
+              <h1
+                className={`font-display text-[23px] leading-[1.07] font-bold tracking-[-0.03em] sm:text-4xl lg:text-[45px] lg:leading-[1.04] ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
                 Earbuds That Feel How You Feel —{' '}
-                <span className="text-aurora">And Tune Your Mind Live.</span>
+                <span className="text-aurora">
+                  And Tune Your <span className="sm:whitespace-nowrap">Mind Live.</span>
+                </span>
               </h1>
-              <p className="text-[11px] leading-snug text-[#D4D4CE] sm:text-sm sm:leading-relaxed">
+              <p
+                className={`text-[12px] leading-snug sm:text-base sm:leading-relaxed ${
+                  isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                }`}
+              >
                 Ordinary earbuds play blind.{' '}
-                <strong className="text-[#F3F1EC]">Earbuds Pro</strong> sense your pulse and tension
-                inside your ear and adapt your music live until your mind locks into focus or calm.
-                Test the AI sound free today on{' '}
-                <code className="font-mono-tech text-[#34D399]">app.nootropic.fm</code> with any
-                earbuds.
+                <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>Earbuds Pro</strong>{' '}
+                sense your pulse and tension inside your ear and tune your sound live — or test the
+                AI studio free on{' '}
+                <code className={`font-mono-tech font-semibold ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+                  app.nootropic.fm
+                </code>
+                .
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
               <a
                 href={studioRootUrl}
                 onClick={(e) => handleStudioNavigate(e)}
-                className="btn-aurora inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold sm:px-4 sm:py-2.5 sm:text-sm"
+                className="btn-aurora inline-flex min-h-[38px] sm:min-h-[46px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold sm:px-5 sm:py-2.5 sm:text-sm"
               >
                 <Zap className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 <span>Launch Audio Studio</span>
@@ -710,19 +736,23 @@ export function FlagshipShowcaseView({
               <button
                 type="button"
                 onClick={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
-                className="inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-3 py-1.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1B1E24] sm:px-4 sm:py-2.5 sm:text-sm"
+                className={`inline-flex min-h-[38px] sm:min-h-[46px] items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition sm:px-5 sm:py-2.5 sm:text-sm ${
+                  isDay
+                    ? 'border-slate-900/16 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/35 hover:bg-[#EAECEF]'
+                    : 'border-white/18 bg-[#0F1520] text-[#F5F5F7] hover:border-white/35 hover:bg-[#172030]'
+                }`}
               >
-                <span>
-                  Reserve <span className="hidden sm:inline">Earbuds Pro </span>($249)
-                </span>
+                <span>Reserve Earbuds Pro · $249</span>
               </button>
             </div>
           </div>
 
-          {/* Compact 3-Step Visual "WOW" Strip */}
+          {/* Row 3: Refined Frosted Glass 3-Step Strip */}
           <div
             data-testid="hero-wow-steps"
-            className="grid grid-cols-3 gap-1.5 sm:gap-2.5"
+            className={`apple-glass-bar grid grid-cols-3 rounded-2xl divide-x ${
+              isDay ? 'divide-slate-900/10' : 'divide-white/10'
+            }`}
           >
             {[
               {
@@ -738,16 +768,9 @@ export function FlagshipShowcaseView({
                 sub: 'Effortless deep focus or calm — zero buttons',
               },
             ].map((step) => (
-              <div
-                key={step.title}
-                className={`rounded-xl border px-2 py-1.5 sm:px-3 sm:py-2 ${
-                  isDay
-                    ? 'border-slate-200/90 bg-[#F8FAFC]'
-                    : 'border-white/12 bg-[#0D1117]'
-                }`}
-              >
+              <div key={step.title} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
                 <div
-                  className={`font-mono-tech text-[10px] font-bold leading-tight sm:text-xs ${
+                  className={`font-mono-tech text-[9.5px] font-bold leading-tight sm:text-xs ${
                     isDay ? 'text-[#065F46]' : 'text-[#34D399]'
                   }`}
                 >
@@ -755,7 +778,7 @@ export function FlagshipShowcaseView({
                 </div>
                 <div
                   className={`hidden sm:block mt-0.5 text-[11px] leading-snug ${
-                    isDay ? 'text-[#334155]' : 'text-[#D4D4CE]'
+                    isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
                   }`}
                 >
                   {step.sub}
@@ -764,7 +787,7 @@ export function FlagshipShowcaseView({
             ))}
           </div>
 
-          {/* Row 3: Immediate Full-Width 3D Assembly / Studio Photo / CAD X-Ray */}
+          {/* Row 4: Full-Bleed 3D Assembly / Studio Photo / Acoustic CAD X-Ray */}
           {heroView === '3d' ? (
             <ExplodedEarbudsStage
               heroEmbedded
@@ -774,29 +797,53 @@ export function FlagshipShowcaseView({
               onEnterStudio={(e) => handleStudioNavigate(e)}
             />
           ) : (
-            <div className="space-y-4">
-              <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#0B0C0E]">
+            <div className="space-y-5">
+              <div
+                className={`overflow-hidden rounded-3xl border ${
+                  isDay
+                    ? 'border-slate-900/10 bg-[#F5F5F7]'
+                    : 'border-white/12 bg-[#090D14]'
+                }`}
+              >
                 {heroView === 'photo' ? (
-                  <div className="relative">
+                  <div>
                     <img
                       src="/brand/hardware/earbuds-pro-hrv.png"
                       alt="NootropicFM Earbuds Pro cordless Orbital Phase-Ring wireless earbuds with in-ear optical PPG HRV sensor and aluminum case engraved with nootropic.fm"
                       className="aspect-[16/9] w-full object-cover"
                     />
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#121417] px-3.5 py-2.5 text-[11px]">
-                      <span className="font-mono-tech font-semibold text-[#F3F1EC]">
-                        Cordless Aluminum Case · <span className="text-[#34D399]">nootropic.fm</span> Etched Ring &amp; Inner PPG Window
+                    <div
+                      className={`flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-xs ${
+                        isDay
+                          ? 'border-slate-900/10 bg-white text-[#0F172A]'
+                          : 'border-white/10 bg-[#0D121A] text-[#F5F5F7]'
+                      }`}
+                    >
+                      <span className="font-mono-tech font-semibold">
+                        Cordless Aluminum Case ·{' '}
+                        <span className={isDay ? 'text-[#047857]' : 'text-[#34D399]'}>
+                          nootropic.fm
+                        </span>{' '}
+                        Etched Ring &amp; Inner PPG Window
                       </span>
-                      <span className="rounded border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 font-mono-tech text-[10px] font-bold text-[#34D399]">
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-mono-tech text-[10px] font-bold ${
+                          isDay
+                            ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46]'
+                            : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
+                        }`}
+                      >
                         LC3 LOSSLESS · PPG HRV
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 sm:p-5">
+                  <div className="p-4 sm:p-6">
                     <div
-                      className={`rounded-xl border p-3 ${
-                        isDay ? 'border-slate-200/90 bg-[#F4F8FB]' : 'border-white/10 bg-[#050706]'
+                      className={`rounded-2xl border p-3 sm:p-5 ${
+                        isDay
+                          ? 'border-slate-900/10 bg-white'
+                          : 'border-white/10 bg-[#05080C]'
                       }`}
                     >
                       <svg
@@ -805,7 +852,6 @@ export function FlagshipShowcaseView({
                         role="img"
                         aria-label="Acoustic CAD X-Ray Cross-Section of NootropicFM Earbuds Pro Wireless"
                       >
-                        {/* Blueprint Grid */}
                         <defs>
                           <pattern id="nfmCadGrid" width="32" height="32" patternUnits="userSpaceOnUse">
                             <path
@@ -819,15 +865,14 @@ export function FlagshipShowcaseView({
                         </defs>
                         <rect width="640" height="330" fill="url(#nfmCadGrid)" />
 
-                        {/* Cordless Wireless SoC Core (inside Ring housing — zero cable!) */}
                         <rect
                           x="28"
                           y="138"
                           width="66"
                           height="54"
                           rx="10"
-                          fill={isDay ? '#FFFFFF' : '#1E293B'}
-                          stroke={isDay ? '#1E40AF' : '#38BDF8'}
+                          fill={isDay ? '#F8FAFC' : '#111827'}
+                          stroke={isDay ? '#0369A1' : '#38BDF8'}
                           strokeWidth="1.8"
                         />
                         <text
@@ -852,14 +897,21 @@ export function FlagshipShowcaseView({
                         >
                           PPG · HRV
                         </text>
-                        <line x1="94" y1="165" x2="123" y2="165" stroke={isDay ? '#1E40AF' : '#38BDF8'} strokeWidth="2" strokeDasharray="4 3" />
+                        <line
+                          x1="94"
+                          y1="165"
+                          x2="123"
+                          y2="165"
+                          stroke={isDay ? '#0369A1' : '#38BDF8'}
+                          strokeWidth="2"
+                          strokeDasharray="4 3"
+                        />
 
-                        {/* Outer Orbital CNC Ring */}
                         <circle
                           cx="225"
                           cy="165"
                           r="102"
-                          fill={isDay ? '#E8EFF7' : '#111827'}
+                          fill={isDay ? '#F1F5F9' : '#0F172A'}
                           stroke={isDay ? '#047857' : '#34D399'}
                           strokeWidth="2.5"
                         />
@@ -867,12 +919,11 @@ export function FlagshipShowcaseView({
                           cx="225"
                           cy="165"
                           r="78"
-                          fill={isDay ? '#FFFFFF' : '#0F172A'}
-                          stroke={isDay ? '#1E40AF' : '#38BDF8'}
+                          fill={isDay ? '#FFFFFF' : '#0B111C'}
+                          stroke={isDay ? '#0369A1' : '#38BDF8'}
                           strokeWidth="1.5"
                           strokeDasharray="6 4"
                         />
-                        {/* Concentric Sapphire Wave Core */}
                         <circle cx="225" cy="165" r="61" fill="none" stroke={isDay ? '#047857' : '#34D399'} strokeOpacity="0.68" strokeWidth="1.2" />
                         <circle cx="225" cy="165" r="45" fill="none" stroke={isDay ? '#047857' : '#34D399'} strokeOpacity="0.82" strokeWidth="1.2" />
                         <circle cx="225" cy="165" r="30" fill="#047857" fillOpacity={isDay ? '0.94' : '0.45'} stroke={isDay ? '#065F46' : '#34D399'} strokeWidth="1.8" />
@@ -888,14 +939,13 @@ export function FlagshipShowcaseView({
                           nootropic.fm
                         </text>
 
-                        {/* Dual Driver Schematic Nozzle */}
                         <rect
                           x="308"
                           y="132"
                           width="84"
                           height="66"
                           rx="14"
-                          fill={isDay ? '#FFFFFF' : '#1E293B'}
+                          fill={isDay ? '#FFFFFF' : '#111827'}
                           stroke={isDay ? '#047857' : '#34D399'}
                           strokeWidth="1.8"
                         />
@@ -924,15 +974,15 @@ export function FlagshipShowcaseView({
                           cx="366"
                           cy="165"
                           r="18"
-                          fill={isDay ? '#EBF2FF' : '#0F172A'}
-                          stroke={isDay ? '#1E40AF' : '#38BDF8'}
+                          fill={isDay ? '#E0F2FE' : '#0F172A'}
+                          stroke={isDay ? '#0369A1' : '#38BDF8'}
                           strokeWidth="1.5"
                         />
                         <text
                           x="366"
                           y="168"
                           textAnchor="middle"
-                          fill={isDay ? '#1E40AF' : '#FFFFFF'}
+                          fill={isDay ? '#0369A1' : '#FFFFFF'}
                           fontSize="8.5"
                           fontWeight="700"
                           fontFamily="monospace"
@@ -940,7 +990,6 @@ export function FlagshipShowcaseView({
                           10mm
                         </text>
 
-                        {/* Tympanic Seal Tip */}
                         <path
                           d="M392 140 C414 134, 428 144, 428 165 C428 186, 414 196, 392 190 Z"
                           fill={isDay ? '#CBD5E1' : '#334155'}
@@ -948,30 +997,29 @@ export function FlagshipShowcaseView({
                           strokeWidth="1.5"
                         />
 
-                        {/* Leader Callouts */}
                         <line x1="225" y1="63" x2="275" y2="34" stroke={isDay ? '#047857' : '#34D399'} strokeWidth="1.2" />
-                        <text x="282" y="38" fill={isDay ? '#0F172A' : '#F3F1EC'} fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">
+                        <text x="282" y="38" fill={isDay ? '#0F172A' : '#F5F5F7'} fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">
                           Cordless CNC Orbital Torus + Sapphire ((•)) Core
                         </text>
 
                         <line x1="333" y1="141" x2="372" y2="82" stroke={isDay ? '#047857' : '#34D399'} strokeWidth="1.2" />
-                        <text x="378" y="86" fill={isDay ? '#0F172A' : '#F3F1EC'} fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
+                        <text x="378" y="86" fill={isDay ? '#0F172A' : '#F5F5F7'} fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
                           Knowles/Sonion BA: 190–4,500 Hz LR4 Lock
                         </text>
 
-                        <line x1="366" y1="183" x2="386" y2="235" stroke={isDay ? '#1E40AF' : '#38BDF8'} strokeWidth="1.2" />
-                        <text x="392" y="236" fill={isDay ? '#0F172A' : '#F3F1EC'} fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
+                        <line x1="366" y1="183" x2="386" y2="235" stroke={isDay ? '#0369A1' : '#38BDF8'} strokeWidth="1.2" />
+                        <text x="392" y="236" fill={isDay ? '#0F172A' : '#F5F5F7'} fontSize="10.5" fontWeight="600" fontFamily="Inter, sans-serif">
                           <tspan x="392" dy="0">10 mm Beryllium DD</tspan>
-                          <tspan x="392" dy="14" fill={isDay ? '#475569' : '#A3A39E'} fontSize="9.5">(&lt;190 Hz Zero V-Curve Bloat)</tspan>
+                          <tspan x="392" dy="14" fill={isDay ? '#475569' : '#94A3B8'} fontSize="9.5">(&lt;190 Hz Zero V-Curve Bloat)</tspan>
                         </text>
 
                         <line x1="422" y1="176" x2="462" y2="176" stroke={isDay ? '#475569' : '#94A3B8'} strokeWidth="1.2" />
-                        <text x="468" y="180" fill={isDay ? '#0F172A' : '#F3F1EC'} fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">
+                        <text x="468" y="180" fill={isDay ? '#0F172A' : '#F5F5F7'} fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">
                           Sealed Chamber
                         </text>
 
-                        <line x1="61" y1="192" x2="88" y2="275" stroke={isDay ? '#1E40AF' : '#38BDF8'} strokeWidth="1.2" />
-                        <text x="95" y="279" fill={isDay ? '#0F172A' : '#F3F1EC'} fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">
+                        <line x1="61" y1="192" x2="88" y2="275" stroke={isDay ? '#0369A1' : '#38BDF8'} strokeWidth="1.2" />
+                        <text x="95" y="279" fill={isDay ? '#0F172A' : '#F5F5F7'} fontSize="11" fontWeight="600" fontFamily="Inter, sans-serif">
                           Wireless LC3 / Lossless SoC + Concha PPG HRV
                         </text>
                       </svg>
@@ -980,54 +1028,60 @@ export function FlagshipShowcaseView({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    Reads Pulse In-Ear
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  { title: 'Reads Pulse In-Ear', sub: 'No Smartwatch or Strap Needed' },
+                  { title: 'Dual-Speaker Clarity', sub: 'Warm Bass + Crisp Focus Rhythm' },
+                  { title: 'Zero Bluetooth Blur', sub: 'Pure 24-Bit / 48 kHz Wireless' },
+                ].map((stat) => (
+                  <div key={stat.title} className="apple-bento-card rounded-2xl px-4 py-3.5">
+                    <div
+                      className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                        isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                      }`}
+                    >
+                      {stat.title}
+                    </div>
+                    <div
+                      className={`mt-1 text-xs font-medium ${
+                        isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                      }`}
+                    >
+                      {stat.sub}
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    No Smartwatch or Strap Needed
-                  </div>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    Dual-Speaker Clarity
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Warm Bass + Crisp Focus Rhythm
-                  </div>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    Zero Bluetooth Blur
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Pure 24-Bit / 48 kHz Wireless
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           )}
         </section>
 
-        {/* SECTION 2: 30-SECOND INTERACTIVE IN-EAR SOUND PROOF */}
-        <section id="demo" className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+        {/* SECTION 2: 30-SECOND INTERACTIVE IN-EAR SOUND PROOF BENTO */}
+        <section id="demo" className="scroll-mt-28 space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div
+                className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
                 <Waves className="h-3.5 w-3.5" />
                 30-Second Interactive Proof · Put Both Earbuds In
               </div>
-              <h2 className="font-display text-xl font-bold tracking-tight text-[#F3F1EC] sm:text-2xl">
-                Hear the Difference in 30 Seconds — Put Both Earbuds In
+              <h2
+                className={`font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
+                Hear the Difference in 30 Seconds.
               </h2>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => void handleToggleDemo()}
-                className="btn-aurora inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold"
+                className="btn-aurora inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold"
               >
                 {demoPlaying ? (
                   <>
@@ -1044,7 +1098,11 @@ export function FlagshipShowcaseView({
               <a
                 href={studioRootUrl}
                 onClick={(e) => handleStudioNavigate(e)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-3.5 py-2.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1B1E24]"
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/15 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/35'
+                    : 'border-white/15 bg-[#0F1520] text-[#F5F5F7] hover:border-white/30'
+                }`}
               >
                 <span>Open Full Studio</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
@@ -1052,8 +1110,8 @@ export function FlagshipShowcaseView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-            <div className="space-y-2 lg:col-span-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="space-y-2.5 lg:col-span-5">
               {DEMO_MODES.map((m) => {
                 const active = demoMode === m.id;
                 return (
@@ -1062,186 +1120,287 @@ export function FlagshipShowcaseView({
                     type="button"
                     onClick={() => handleSelectDemoMode(m.id)}
                     aria-pressed={active}
-                    className={`w-full rounded-2xl border p-3.5 text-left transition ${
+                    className={`w-full rounded-2xl border p-4 text-left transition ${
                       active
-                        ? 'border-emerald-400/65 bg-[#16231E] text-[#F3F1EC]'
-                        : 'border-white/10 bg-[#121417] text-[#D4D4CE] hover:border-white/25'
+                        ? 'apple-bento-card-featured'
+                        : 'apple-bento-card hover:opacity-95'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                      <span
+                        className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                          isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                        }`}
+                      >
                         {m.step} · {m.label}
                       </span>
-                      <span className="rounded border border-white/12 bg-[#0B0C0E] px-2 py-0.5 font-mono-tech text-[9.5px] font-semibold text-[#D4D4CE]">
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 font-mono-tech text-[9.5px] font-semibold ${
+                          isDay
+                            ? 'border-slate-900/12 bg-white text-[#334155]'
+                            : 'border-white/12 bg-[#080C12] text-[#CBD5E1]'
+                        }`}
+                      >
                         {m.badge}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#A3A39E]">{m.detail}</p>
+                    <p
+                      className={`mt-1.5 text-xs leading-relaxed ${
+                        isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                      }`}
+                    >
+                      {m.detail}
+                    </p>
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-col justify-between rounded-2xl border border-white/12 bg-[#0B0C0E] p-4 lg:col-span-7">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+            <div className="apple-bento-card flex flex-col justify-between rounded-3xl p-5 sm:p-6 lg:col-span-7">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                <div
+                  className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
                   <Activity className="h-3.5 w-3.5" />
-                  Live 48 kHz Envelope Monitor ·{' '}
-                  {DEMO_MODES.find((x) => x.id === demoMode)?.label}
+                  Live 48 kHz Envelope · {DEMO_MODES.find((x) => x.id === demoMode)?.label}
                 </div>
-                <span className="font-mono-tech text-[10px] text-[#A3A39E]">
+                <span
+                  className={`font-mono-tech text-[10.5px] font-semibold ${
+                    isDay ? 'text-[#334155]' : 'text-[#94A3B8]'
+                  }`}
+                >
                   {demoPlaying ? `LIVE AUDIO · ${demoSecLeft}s` : 'STANDBY PREVIEW · TAP PLAY'}
                 </span>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-white/15">
+              <div
+                className={`overflow-hidden rounded-2xl border ${
+                  isDay ? 'border-slate-900/10 bg-white' : 'border-white/12 bg-[#030706]'
+                }`}
+              >
                 <canvas
                   ref={scopeCanvasRef}
-                  className="block h-36 w-full sm:h-44"
+                  className="block h-40 w-full sm:h-48"
                   aria-label="Live Acoustic Envelope Oscilloscope"
                 />
               </div>
 
               {demoError && (
-                <p className="mt-2 text-xs font-medium text-rose-300">{demoError}</p>
+                <p className={`mt-2 text-xs font-medium ${isDay ? 'text-rose-700' : 'text-rose-300'}`}>
+                  {demoError}
+                </p>
               )}
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A3A39E]">
+              <div
+                className={`mt-4 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                }`}
+              >
                 <span>
-                  Powered directly in your browser at <strong className="text-[#F3F1EC]">48,000 Hz</strong>{' '}
-                  via Web Audio API.
+                  Synthesized live in your browser at{' '}
+                  <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>48,000 Hz</strong>.
                 </span>
                 <a
                   href={studioRootUrl}
                   onClick={(e) => handleStudioNavigate(e)}
-                  className="inline-flex items-center gap-1 font-semibold text-[#34D399] underline-offset-2 hover:underline"
+                  className={`inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
                 >
                   <span>Continue Full Calibration on app.nootropic.fm</span>
-                  <ArrowRight className="h-3 w-3" />
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </a>
               </div>
             </div>
           </div>
         </section>
 
-        {/* SECTION 3: NOOTROPIC FM SOUND SYSTEMS HARDWARE + PHYSICS */}
-        <section id="hardware" className="scroll-mt-28 space-y-6">
+        {/* SECTION 3: APPLE BENTO HARDWARE ECOSYSTEM + PHYSICS + WAITLIST */}
+        <section id="hardware" className="scroll-mt-28 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+            <div className="space-y-2 max-w-3xl">
+              <div
+                className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
                 <Cpu className="h-3.5 w-3.5" />
                 NOOTROPIC FM SOUND SYSTEMS · Acoustic Hardware Lab
               </div>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-3xl">
-                Why Ordinary Earbuds Blur the Effect — And How Ours Keep It Pure
+              <h2
+                className={`font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
+                Why Ordinary Earbuds Blur the Effect.
               </h2>
             </div>
-            <span className="rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
+            <span
+              className={`rounded-full border px-3.5 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                isDay
+                  ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46]'
+                  : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
+              }`}
+            >
               Stage-Gated Founding Releases
             </span>
           </div>
 
-          {/* Acoustic Physics Trio */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="glass-card rounded-2xl p-4 space-y-1.5">
-              <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
-                1. Open Speakers Mix Left &amp; Right Air
+          {/* Anchor-Metric Apple Bento Strip (Memorable in 5 Seconds) */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {[
+              {
+                metric: '2×',
+                title: 'Dual Drivers Per Ear',
+                body: 'Warm bass stays on its own speaker so delicate focus rhythms never sound muddy.',
+              },
+              {
+                metric: '24-bit',
+                title: '48 kHz Lossless Wireless',
+                body: 'Normal Bluetooth deletes quiet background pulses. Ours keep 100% intact.',
+              },
+              {
+                metric: 'In-Ear',
+                title: 'Pulse & Tension Sensing',
+                body: 'Reads subtle heartbeat and warmth shifts right inside your ear — zero watch needed.',
+              },
+            ].map((bento) => (
+              <div key={bento.title} className="apple-bento-card rounded-3xl p-6 space-y-2">
+                <div
+                  className={`font-display text-3xl font-bold tracking-[-0.03em] sm:text-4xl ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  {bento.metric}
+                </div>
+                <div
+                  className={`font-display text-base font-bold ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  {bento.title}
+                </div>
+                <p
+                  className={`text-xs leading-relaxed ${
+                    isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                  }`}
+                >
+                  {bento.body}
+                </p>
               </div>
-              <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Laptop and desk speakers let Left and Right sound collide in mid-air before reaching
-                your ears, flattening the 3D focus effect. Sealed in-ear buds deliver a private,
-                pinpoint channel straight to each ear.
-              </p>
-            </div>
-            <div className="glass-card rounded-2xl p-4 space-y-1.5">
-              <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
-                2. Normal Bluetooth Erases Quiet Pulses
-              </div>
-              <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Regular wireless earbuds shrink audio files by deleting quiet background layers —
-                accidentally wiping out our gentle focus rhythm. Our lossless{' '}
-                <strong className="text-[#F3F1EC]">24-bit/48 kHz</strong> wireless path keeps 100%
-                of the pulse intact.
-              </p>
-            </div>
-            <div className="glass-card rounded-2xl p-4 space-y-1.5">
-              <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
-                3. Built to Read Your Ear, Not Just Play Music
-              </div>
-              <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Your ear is one of the cleanest places on the body to sense pulse and tension. Our
-                stemless <strong className="text-[#F3F1EC]">Orbital Ring</strong> houses tiny light
-                and warmth sensors you never feel — built for 4-hour deep-work blocks.
-              </p>
-            </div>
+            ))}
           </div>
 
-          {/* 3 Hardware Product Cards */}
+          {/* 3 Hardware Product Bento Cards */}
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             {HARDWARE_DROPS.map((item) => {
               const selected = selectedProduct === item.code;
               return (
                 <article
                   key={item.code}
-                  className={`flex flex-col justify-between overflow-hidden rounded-3xl border transition ${
-                    selected
-                      ? isDay
-                        ? 'border-emerald-700/50 bg-white shadow-md ring-1 ring-emerald-700/20'
-                        : 'border-emerald-400/65 bg-[#121417]'
-                      : 'border-white/12 bg-[#101114] hover:border-white/25'
+                  className={`flex flex-col justify-between overflow-hidden rounded-3xl transition ${
+                    selected ? 'apple-bento-card-featured' : 'apple-bento-card'
                   }`}
                 >
                   <div>
-                    <div className="relative overflow-hidden border-b border-white/10 bg-[#0B0C0E]">
+                    <div
+                      className={`relative overflow-hidden border-b ${
+                        isDay ? 'border-slate-900/8 bg-white' : 'border-white/10 bg-[#05080C]'
+                      }`}
+                    >
                       <img
                         src={item.image}
                         alt={item.imageAlt}
                         className="aspect-[16/9] w-full object-cover"
                       />
                     </div>
-                    <div className="space-y-3 p-5">
+                    <div className="space-y-3 p-5 sm:p-6">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                        <span
+                          className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                            isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                          }`}
+                        >
                           {item.series}
                         </span>
-                        <span className="rounded border border-white/12 bg-[#0B0C0E] px-2 py-0.5 font-mono-tech text-[9.5px] font-semibold text-[#D4D4CE]">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 font-mono-tech text-[9.5px] font-semibold ${
+                            isDay
+                              ? 'border-slate-900/12 bg-white text-[#334155]'
+                              : 'border-white/12 bg-[#080C12] text-[#CBD5E1]'
+                          }`}
+                        >
                           {item.statusBadge}
                         </span>
                       </div>
 
                       <div className="flex items-baseline justify-between gap-2">
-                        <h3 className="font-display text-lg font-bold text-[#F3F1EC]">
+                        <h3
+                          className={`font-display text-lg font-bold tracking-tight ${
+                            isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                          }`}
+                        >
                           {item.name}
                         </h3>
-                        <span className="font-mono-tech text-base font-bold text-[#34D399]">
+                        <span
+                          className={`font-display text-xl font-bold ${
+                            isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                          }`}
+                        >
                           {item.price}
                         </span>
                       </div>
-                      <div className="text-[11px] font-medium text-[#D4D4CE]">{item.subPrice}</div>
+                      <div
+                        className={`text-xs font-medium ${
+                          isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                        }`}
+                      >
+                        {item.subPrice}
+                      </div>
 
-                      <ul className="space-y-1.5 pt-1 text-xs leading-relaxed text-[#A3A39E]">
+                      <ul
+                        className={`space-y-1.5 pt-1 text-xs leading-relaxed ${
+                          isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                        }`}
+                      >
                         {item.specs.map((spec) => (
                           <li key={spec} className="flex items-start gap-2">
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                            <Check
+                              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                isDay ? 'text-[#047857]' : 'text-[#34D399]'
+                              }`}
+                            />
                             <span>{spec}</span>
                           </li>
                         ))}
                       </ul>
 
-                      <p className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3 text-[11px] leading-relaxed text-[#D4D4CE]">
+                      <p
+                        className={`rounded-2xl border p-3.5 text-[11px] leading-relaxed ${
+                          isDay
+                            ? 'border-slate-900/8 bg-white text-[#334155]'
+                            : 'border-white/10 bg-[#070A10] text-[#CBD5E1]'
+                        }`}
+                      >
                         {item.acousticRationale}
                       </p>
                     </div>
                   </div>
 
-                  <div className="px-5 pb-5">
+                  <div className="px-5 pb-5 sm:px-6 sm:pb-6">
                     <button
                       type="button"
                       onClick={() => scrollToWaitlistWithProduct(item.code)}
                       className={
                         selected
-                          ? 'btn-aurora inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold'
-                          : 'inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-4 py-2.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1B1E24]'
+                          ? 'btn-aurora inline-flex w-full min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold'
+                          : `inline-flex w-full min-h-[42px] items-center justify-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                              isDay
+                                ? 'border-slate-900/15 bg-white text-[#0F172A] hover:border-slate-900/35'
+                                : 'border-white/15 bg-[#121822] text-[#F5F5F7] hover:border-white/30'
+                            }`
                       }
                     >
                       <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -1255,34 +1414,46 @@ export function FlagshipShowcaseView({
             })}
           </div>
 
-          {/* Inline Founding Batch Waitlist */}
-          <div id="waitlist-form" className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-7">
-            <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-              <div className="space-y-1.5 lg:col-span-6">
-                <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+          {/* Founding Batch Reservation (#waitlist + #waitlist-form) */}
+          <div id="waitlist" className="apple-bento-card-featured scroll-mt-28 rounded-3xl p-6 sm:p-8">
+            <div id="waitlist-form" className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+              <div className="space-y-2 lg:col-span-6">
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
                   FOUNDING BATCH PRIORITY ACCESS · HSA/FSA FRIENDLY ROADMAP
                 </div>
-                <h3 className="font-display text-lg font-bold text-[#F3F1EC] sm:text-xl">
+                <h3
+                  className={`font-display text-xl font-bold tracking-tight sm:text-2xl ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
                   Reserve Your Spot for{' '}
                   {HARDWARE_DROPS.find((d) => d.code === selectedProduct)?.name}
                 </h3>
-                <p className="text-xs leading-relaxed text-[#A3A39E]">
+                <p className={`text-xs leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
                   No upfront payment today. Enter your email to claim a numbered Founding Batch
-                  queue slot and receive private invitation pricing ($119 Pre-Order Bundle w/ 1 Yr
+                  queue slot and private invitation pricing ($119 Pre-Order Bundle w/ 1 Yr
                   NootropicFM Pro).
                 </p>
-                <p className="text-[11px] text-[#A3A39E]">
-                  Hardware &amp; OEM partnerships:{' '}
+                <p className={`text-[11px] ${isDay ? 'text-[#334155]' : 'text-[#94A3B8]'}`}>
+                  Hardware &amp; OEM:{' '}
                   <a
                     href="mailto:partners@nootropic.fm"
-                    className="font-mono-tech font-semibold text-[#34D399] underline-offset-2 hover:underline"
+                    className={`font-mono-tech font-semibold underline-offset-2 hover:underline ${
+                      isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                    }`}
                   >
                     partners@nootropic.fm
                   </a>{' '}
                   · Executive desk:{' '}
                   <a
                     href="mailto:founders@nootropic.fm"
-                    className="font-mono-tech font-semibold text-[#34D399] underline-offset-2 hover:underline"
+                    className={`font-mono-tech font-semibold underline-offset-2 hover:underline ${
+                      isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                    }`}
                   >
                     founders@nootropic.fm
                   </a>
@@ -1291,20 +1462,30 @@ export function FlagshipShowcaseView({
 
               <div className="lg:col-span-6">
                 {reservedQueue !== null ? (
-                  <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/45 bg-emerald-500/12 p-4 text-xs text-[#F3F1EC]">
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-[#34D399]" />
+                  <div
+                    className={`flex items-center gap-3 rounded-2xl border p-4 text-xs ${
+                      isDay
+                        ? 'border-emerald-700/35 bg-white text-[#0F172A]'
+                        : 'border-emerald-400/45 bg-emerald-500/12 text-[#F5F5F7]'
+                    }`}
+                  >
+                    <CheckCircle2
+                      className={`h-5 w-5 shrink-0 ${isDay ? 'text-[#047857]' : 'text-[#34D399]'}`}
+                    />
                     <div>
                       <div className="font-semibold">
                         Founding Batch Spot #{String(reservedQueue).padStart(4, '0')} Confirmed
                       </div>
-                      <div className="text-[11px] text-[#A3A39E]">
+                      <div className={`text-[11px] ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
                         <strong>{waitlistEmail.trim()}</strong> is locked in for{' '}
                         {HARDWARE_DROPS.find((d) => d.code === selectedProduct)?.name}. Meanwhile,
                         start streaming on{' '}
                         <a
                           href={studioRootUrl}
                           onClick={(e) => handleStudioNavigate(e)}
-                          className="font-semibold text-[#34D399] underline"
+                          className={`font-semibold underline ${
+                            isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                          }`}
                         >
                           app.nootropic.fm
                         </a>
@@ -1321,19 +1502,25 @@ export function FlagshipShowcaseView({
                         value={waitlistEmail}
                         onChange={(e) => setWaitlistEmail(e.target.value)}
                         placeholder="you@domain.com — reserve Founding Batch queue..."
-                        className="flex-1 rounded-xl border border-white/15 bg-[#0B0C0E] px-3.5 py-3 text-xs text-[#F3F1EC] placeholder-[#8E8E88] focus:border-emerald-400 focus:outline-none"
+                        className={`flex-1 rounded-full border px-4 py-3 text-xs focus:border-emerald-500 focus:outline-none ${
+                          isDay
+                            ? 'border-slate-900/18 bg-white text-[#0F172A] placeholder-slate-500'
+                            : 'border-white/15 bg-[#090D14] text-[#F5F5F7] placeholder-[#94A3B8]'
+                        }`}
                       />
                       <button
                         type="submit"
                         disabled={waitlistBusy}
-                        className="btn-aurora inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-xs font-semibold disabled:opacity-50"
+                        className="btn-aurora inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-5 py-3 text-xs font-semibold disabled:opacity-50"
                       >
                         <Sparkles className="h-3.5 w-3.5 shrink-0" />
                         <span>{waitlistBusy ? 'Reserving...' : 'Join Founding Waitlist'}</span>
                       </button>
                     </div>
                     {waitlistError && (
-                      <p className="text-xs font-medium text-rose-300">{waitlistError}</p>
+                      <p className={`text-xs font-medium ${isDay ? 'text-rose-700' : 'text-rose-300'}`}>
+                        {waitlistError}
+                      </p>
                     )}
                   </form>
                 )}
@@ -1342,16 +1529,24 @@ export function FlagshipShowcaseView({
           </div>
         </section>
 
-        {/* SECTION 4: THE AUDIO STUDIO PLATFORM (app.nootropic.fm) */}
-        <section id="platform" className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 space-y-6">
+        {/* SECTION 4: THE AUDIO STUDIO PLATFORM BENTO (app.nootropic.fm) */}
+        <section id="platform" className="scroll-mt-28 space-y-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+            <div className="space-y-1.5 max-w-2xl">
+              <div
+                className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
                 <Layers className="h-3.5 w-3.5" />
                 Self-Learning Neural Engine · app.nootropic.fm
               </div>
-              <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-3xl">
-                How the AI Learns Your Brain — Session After Session
+              <h2
+                className={`font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
+                How the AI Learns Your Brain.
               </h2>
             </div>
 
@@ -1359,62 +1554,84 @@ export function FlagshipShowcaseView({
               <a
                 href={buildStudioUrl({ screen: 'studylab' })}
                 onClick={(e) => handleStudioNavigate(e, { screen: 'studylab' })}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/15 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/30'
+                    : 'border-white/15 bg-[#0F1520] text-[#F5F5F7] hover:border-white/30'
+                }`}
               >
-                <FlaskConical className="h-3.5 w-3.5 text-[#34D399]" />
+                <FlaskConical
+                  className={`h-3.5 w-3.5 ${isDay ? 'text-[#047857]' : 'text-[#34D399]'}`}
+                />
                 <span>Study Lab</span>
               </a>
               <a
                 href={buildStudioUrl({ screen: 'insights' })}
                 onClick={(e) => handleStudioNavigate(e, { screen: 'insights' })}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/15 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/30'
+                    : 'border-white/15 bg-[#0F1520] text-[#F5F5F7] hover:border-white/30'
+                }`}
               >
-                <BarChart3 className="h-3.5 w-3.5 text-[#34D399]" />
+                <BarChart3
+                  className={`h-3.5 w-3.5 ${isDay ? 'text-[#047857]' : 'text-[#34D399]'}`}
+                />
                 <span>Research Brain</span>
               </a>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
-                01 · CURRENT STATE
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                step: '01 · CURRENT STATE',
+                title: 'How You Feel Now',
+                body: 'Maps your 2D Energy × Clarity coordinates and cognitive baseline in seconds.',
+              },
+              {
+                step: '02 · TARGET STATE',
+                title: 'Where You Want to Arrive',
+                body: 'Deep Flow, Sharp Focus, Energy Lift, Calm Reset, Sleep, or any open custom goal.',
+              },
+              {
+                step: '03 · STUDY SYNTHESIS',
+                title: 'Live Neuroscience Protocols',
+                body: 'Compiles peer-reviewed NIH PubMed & OpenAlex studies directly into 48 kHz LR4 music.',
+              },
+              {
+                step: '04 · AI ADAPTATION',
+                title: "Learns Your Brain's Reaction",
+                body: 'Tracks PVT reaction speed, retention & 25% blind sham delta via Bayesian Thompson Sampling.',
+              },
+            ].map((card) => (
+              <div key={card.step} className="apple-bento-card rounded-3xl p-5 space-y-1.5">
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  {card.step}
+                </div>
+                <div
+                  className={`font-display text-base font-bold ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  {card.title}
+                </div>
+                <p
+                  className={`text-xs leading-relaxed ${
+                    isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                  }`}
+                >
+                  {card.body}
+                </p>
               </div>
-              <div className="font-display text-sm font-bold text-[#F3F1EC]">How You Feel Now</div>
-              <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Maps your 2D Energy × Clarity coordinates and cognitive baseline during onboarding.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
-                02 · TARGET STATE
-              </div>
-              <div className="font-display text-sm font-bold text-[#F3F1EC]">Where You Want to Arrive</div>
-              <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Deep Flow, Sharp Focus, Energy Lift, Calm Reset, Sleep, or any open custom goal.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
-                03 · STUDY SYNTHESIS
-              </div>
-              <div className="font-display text-sm font-bold text-[#F3F1EC]">Live Neuroscience Protocols</div>
-              <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Compiles peer-reviewed NIH PubMed &amp; OpenAlex studies directly into 48 kHz LR4 music.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
-                04 · AI ADAPTATION
-              </div>
-              <div className="font-display text-sm font-bold text-[#F3F1EC]">Learns Your Brain&apos;s Reaction</div>
-              <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Tracks PVT reaction speed, retention &amp; 25% blind sham delta via Bayesian Thompson Sampling to tune you sharper every time.
-              </p>
-            </div>
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
             {OUTCOME_LAUNCHERS.map((goal) => (
               <a
                 key={goal.target}
@@ -1422,18 +1639,36 @@ export function FlagshipShowcaseView({
                 onClick={(e) =>
                   handleStudioNavigate(e, { target: goal.target, durationMin: goal.durationMin })
                 }
-                className="group flex flex-col justify-between rounded-2xl border border-white/12 bg-[#121417] p-4 transition hover:border-emerald-400/60 hover:bg-[#171B20]"
+                className="apple-bento-card group flex flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-0.5"
               >
                 <div className="space-y-1.5">
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                  <div
+                    className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                      isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                    }`}
+                  >
                     {goal.hzTag} · {goal.durationMin}m
                   </div>
-                  <div className="font-display text-base font-bold text-[#F3F1EC]">
+                  <div
+                    className={`font-display text-lg font-bold ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                    }`}
+                  >
                     {goal.label}
                   </div>
-                  <p className="text-xs leading-relaxed text-[#A3A39E]">{goal.desc}</p>
+                  <p
+                    className={`text-xs leading-relaxed ${
+                      isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                    }`}
+                  >
+                    {goal.desc}
+                  </p>
                 </div>
-                <div className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#34D399]">
+                <div
+                  className={`mt-4 inline-flex items-center gap-1 text-xs font-semibold ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
                   <span>Launch in Studio</span>
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </div>
@@ -1441,65 +1676,124 @@ export function FlagshipShowcaseView({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
+              <div
+                className={`font-display text-2xl font-bold tracking-tight ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
+                190–4.5k Hz
+              </div>
+              <div
+                className={`font-mono-tech text-[10.5px] font-bold ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
                 3-BAND LR4 CROSSOVER
               </div>
-              <p className="text-xs text-[#A3A39E]">
-                Modulates only <strong className="text-[#F3F1EC]">190–4,500 Hz</strong> so warm
-                sub-bass and upper harmonics stay clean without distortion.
+              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                Modulates only <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>190–4,500 Hz</strong> so warm sub-bass and upper harmonics stay clean.
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
+            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
+              <div
+                className={`font-display text-2xl font-bold tracking-tight ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
+                10 + ∞
+              </div>
+              <div
+                className={`font-mono-tech text-[10.5px] font-bold ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
                 10 GENRES + ENDLESS STREAM
               </div>
-              <p className="text-xs text-[#A3A39E]">
-                Remastered <code className="font-mono-tech text-[#F3F1EC]">-15.5 LUFS</code> lyric-free
-                studio tracks paired with infinite procedural and Lyria RealTime synthesis.
+              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                Remastered <code className="font-mono-tech font-semibold">-15.5 LUFS</code> lyric-free
+                tracks paired with infinite procedural and Lyria RealTime synthesis.
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
+            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
+              <div
+                className={`font-display text-2xl font-bold tracking-tight ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
+                0.96×
+              </div>
+              <div
+                className={`font-mono-tech text-[10.5px] font-bold ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
                 ALANYA STUDIO CONCIERGE
               </div>
-              <p className="text-xs text-[#A3A39E]">
-                Calm spoken briefings by Alanya (0.96× pace) delayed smoothly with -20 dB vocal
-                ducking and gradual 6-second music bloom.
+              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                Calm spoken briefings by Alanya with -20 dB vocal ducking and gradual 6-second music bloom.
               </p>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold text-[#34D399]">
+            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
+              <div
+                className={`font-display text-2xl font-bold tracking-tight ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
+                25%
+              </div>
+              <div
+                className={`font-mono-tech text-[10.5px] font-bold ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
                 MEASURABLE RESEARCH BRAIN
               </div>
-              <p className="text-xs text-[#A3A39E]">
-                Pre/post Psychomotor Vigilance Task (PVT ms), motor tapping CV, BLE HRV &amp; 25%
-                blind sham verification.
+              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                Pre/post Psychomotor Vigilance Task (PVT ms), motor tapping CV, BLE HRV &amp; blind sham verification.
               </p>
             </div>
           </div>
         </section>
 
-        {/* SECTION 5: PRICING & BUNDLES */}
-        <section id="pricing" className="scroll-mt-28 space-y-5">
-          <div className="space-y-1 text-center">
-            <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+        {/* SECTION 5: PRICING & BUNDLES BENTO */}
+        <section id="pricing" className="scroll-mt-28 space-y-7">
+          <div className="space-y-1.5 text-center">
+            <div
+              className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+              }`}
+            >
               TRANSPARENT ECOSYSTEM PRICING
             </div>
-            <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-3xl">
-              Start Free in Your Browser. Upgrade or Bundle Hardware Anytime.
+            <h2
+              className={`font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl ${
+                isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+              }`}
+            >
+              Start Free in Your Browser. Bundle Hardware Anytime.
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div className="glass-card flex flex-col justify-between rounded-3xl p-6 space-y-4">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <div className="apple-bento-card flex flex-col justify-between rounded-3xl p-7 space-y-5">
               <div className="space-y-2">
-                <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#A3A39E]">
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                    isDay ? 'text-[#334155]' : 'text-[#94A3B8]'
+                  }`}
+                >
                   FREE CALIBRATION
                 </div>
-                <div className="font-display text-3xl font-bold text-[#F3F1EC]">$0</div>
-                <p className="text-xs text-[#A3A39E]">
+                <div
+                  className={`font-display text-4xl font-bold tracking-tight ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  $0
+                </div>
+                <p className={`text-xs leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
                   Daily 5-minute calibrated sessions on any earbuds, Study Lab access, and Huggins
                   phase check.
                 </p>
@@ -1507,51 +1801,94 @@ export function FlagshipShowcaseView({
               <a
                 href={studioRootUrl}
                 onClick={(e) => handleStudioNavigate(e)}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-4 py-2.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                className={`inline-flex w-full min-h-[42px] items-center justify-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/15 bg-white text-[#0F172A] hover:border-slate-900/35'
+                    : 'border-white/15 bg-[#121822] text-[#F5F5F7] hover:border-white/30'
+                }`}
               >
                 <span>Open Free Studio</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </a>
             </div>
 
-            <div className="glass-stage flex flex-col justify-between rounded-3xl border-emerald-400/50 p-6 space-y-4">
+            <div className="apple-bento-card-featured flex flex-col justify-between rounded-3xl p-7 space-y-5">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
+                  <span
+                    className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                      isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                    }`}
+                  >
                     NOOTROPICFM PRO
                   </span>
-                  <span className="rounded border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 font-mono-tech text-[9.5px] font-bold text-[#34D399]">
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-mono-tech text-[9.5px] font-bold ${
+                      isDay
+                        ? 'border-emerald-700/30 bg-white text-[#065F46]'
+                        : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
+                    }`}
+                  >
                     7-DAY FREE TRIAL
                   </span>
                 </div>
-                <div className="font-display text-3xl font-bold text-[#F3F1EC]">
-                  $59<span className="text-sm font-medium text-[#A3A39E]">/year</span>
+                <div
+                  className={`font-display text-4xl font-bold tracking-tight ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  $59
+                  <span
+                    className={`text-sm font-medium ${isDay ? 'text-[#334155]' : 'text-[#94A3B8]'}`}
+                  >
+                    /year
+                  </span>
                 </div>
-                <p className="text-xs text-[#A3A39E]">
+                <p className={`text-xs leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
                   Unlimited 20–60 min sessions, all 10 Studio Mix styles, Endless Stream, synced
-                  across both <code className="font-mono-tech text-[#34D399]">nootropic.fm</code> &amp;{' '}
-                  <code className="font-mono-tech text-[#34D399]">app.nootropic.fm</code>.
+                  across both{' '}
+                  <code className={`font-mono-tech font-semibold ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+                    nootropic.fm
+                  </code>{' '}
+                  &amp;{' '}
+                  <code className={`font-mono-tech font-semibold ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+                    app.nootropic.fm
+                  </code>
+                  .
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onOpenProModal}
-                className="btn-aurora inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+                className="btn-aurora inline-flex w-full min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold"
               >
                 <Crown className="h-3.5 w-3.5 shrink-0" />
                 <span>{profile?.planTier === 'pro' ? 'Manage Pro Plan' : 'Start 7-Day Free Trial'}</span>
               </button>
             </div>
 
-            <div className="glass-card flex flex-col justify-between rounded-3xl p-6 space-y-4">
+            <div className="apple-bento-card flex flex-col justify-between rounded-3xl p-7 space-y-5">
               <div className="space-y-2">
-                <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
                   EARBUDS PRO WIRELESS BUNDLE
                 </div>
-                <div className="font-display text-3xl font-bold text-[#F3F1EC]">
-                  $249 <span className="text-sm font-medium text-[#A3A39E]">(wireless + 1 Yr Pro)</span>
+                <div
+                  className={`font-display text-4xl font-bold tracking-tight ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  $249{' '}
+                  <span
+                    className={`text-sm font-medium ${isDay ? 'text-[#334155]' : 'text-[#94A3B8]'}`}
+                  >
+                    (+ 1 Yr Pro)
+                  </span>
                 </div>
-                <p className="text-xs text-[#A3A39E]">
+                <p className={`text-xs leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
                   100% Cordless Orbital Phase-Ring IEM with In-Ear PPG HRV + 12 months NootropicFM
                   Biometric Pro. (Optional $129 USB-C wired edition also in waitlist.)
                 </p>
@@ -1559,41 +1896,68 @@ export function FlagshipShowcaseView({
               <button
                 type="button"
                 onClick={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-4 py-2.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                className={`inline-flex w-full min-h-[42px] items-center justify-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/15 bg-white text-[#0F172A] hover:border-slate-900/35'
+                    : 'border-white/15 bg-[#121822] text-[#F5F5F7] hover:border-white/30'
+                }`}
               >
-                <Headphones className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                <Headphones
+                  className={`h-3.5 w-3.5 shrink-0 ${isDay ? 'text-[#047857]' : 'text-[#34D399]'}`}
+                />
                 <span>Reserve Earbuds Pro</span>
               </button>
             </div>
           </div>
         </section>
+
         {/* SECTION 6: OFFICIAL DEPARTMENT DIRECTORY & SEO/SCIENCE RESOURCES */}
-        <section id="contact" className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 space-y-5">
+        <section id="contact" className="apple-bento-card scroll-mt-28 rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
-              <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+              <div
+                className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
                 OFFICIAL DEPARTMENT DIRECTORY · NOOTROPIC.FM
               </div>
-              <h2 className="font-display text-xl font-bold tracking-tight text-[#F3F1EC] sm:text-2xl">
+              <h2
+                className={`font-display text-xl font-bold tracking-tight sm:text-2xl ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
                 Direct Role-Based Contact Channels
               </h2>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <a
                 href="/science/"
-                className="rounded-lg border border-white/15 bg-[#131518] px-3 py-1.5 font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                className={`rounded-full border px-3.5 py-1.5 font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/12 bg-white text-[#0F172A] hover:border-slate-900/30'
+                    : 'border-white/15 bg-[#0D131D] text-[#F5F5F7] hover:border-white/30'
+                }`}
               >
                 Science Atlas →
               </a>
               <a
                 href="/compare/"
-                className="rounded-lg border border-white/15 bg-[#131518] px-3 py-1.5 font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                className={`rounded-full border px-3.5 py-1.5 font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/12 bg-white text-[#0F172A] hover:border-slate-900/30'
+                    : 'border-white/15 bg-[#0D131D] text-[#F5F5F7] hover:border-white/30'
+                }`}
               >
                 DSP vs. Playlists →
               </a>
               <a
                 href="/contact/"
-                className="rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3 py-1.5 font-semibold text-[#34D399] transition hover:bg-emerald-500/20"
+                className={`rounded-full border px-3.5 py-1.5 font-semibold transition ${
+                  isDay
+                    ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46] hover:bg-[#D5F2E6]'
+                    : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399] hover:bg-emerald-500/20'
+                }`}
               >
                 Fact Sheet &amp; Press →
               </a>
@@ -1613,14 +1977,22 @@ export function FlagshipShowcaseView({
             ].map((dept) => (
               <div
                 key={dept.email}
-                className="rounded-2xl border border-white/10 bg-[#0B0C0E] px-3.5 py-3 space-y-1"
+                className={`rounded-2xl border px-4 py-3 space-y-1 ${
+                  isDay ? 'border-slate-900/8 bg-white' : 'border-white/10 bg-[#080C12]'
+                }`}
               >
-                <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#A3A39E]">
+                <div
+                  className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                    isDay ? 'text-[#475569]' : 'text-[#94A3B8]'
+                  }`}
+                >
                   {dept.role}
                 </div>
                 <a
                   href={`mailto:${dept.email}`}
-                  className="block font-mono-tech text-xs font-semibold text-[#34D399] underline-offset-2 hover:underline"
+                  className={`block font-mono-tech text-xs font-semibold underline-offset-2 hover:underline ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
                 >
                   {dept.email}
                 </a>
@@ -1630,7 +2002,13 @@ export function FlagshipShowcaseView({
         </section>
       </main>
 
-      <footer className="relative z-10 border-t border-white/[0.06] px-4 py-6 text-center text-[11px] text-[#8E8E88]">
+      <footer
+        className={`relative z-10 border-t px-4 py-7 text-center text-[11px] ${
+          isDay
+            ? 'border-slate-900/[0.08] text-[#475569]'
+            : 'border-white/[0.06] text-[#94A3B8]'
+        }`}
+      >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <span>
             nootropic.fm &amp; NOOTROPIC FM SOUND SYSTEMS · General cognitive wellness audio &amp;
@@ -1639,52 +2017,60 @@ export function FlagshipShowcaseView({
           <a
             href={studioRootUrl}
             onClick={(e) => handleStudioNavigate(e)}
-            className="font-semibold text-[#34D399] underline-offset-2 hover:underline"
+            className={`font-semibold underline-offset-2 hover:underline ${
+              isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+            }`}
           >
             app.nootropic.fm Audio Studio →
           </a>
           <button
             type="button"
             onClick={onOpenPrivacyModal}
-            className="inline-flex items-center gap-1 font-medium text-[#D4D4CE] underline-offset-2 hover:text-[#34D399] hover:underline"
+            className={`inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline ${
+              isDay ? 'text-[#0F172A] hover:text-[#065F46]' : 'text-[#CBD5E1] hover:text-[#34D399]'
+            }`}
           >
             <ShieldCheck className="h-3 w-3" />
             <span>Privacy &amp; Delete Data</span>
           </button>
-          <a href="/science/" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/science/" className="underline-offset-2 hover:underline">
             Science Atlas
           </a>
-          <a href="/compare/" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/compare/" className="underline-offset-2 hover:underline">
             DSP vs. Playlists
           </a>
-          <a href="/investors/" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/investors/" className="underline-offset-2 hover:underline">
             Investors
           </a>
-          <a href="/partners/" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/partners/" className="underline-offset-2 hover:underline">
             R&amp;D Partners
           </a>
-          <a href="/contact/" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/contact/" className="underline-offset-2 hover:underline">
             Contact Directory
           </a>
-          <a href="/privacy/" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/privacy/" className="underline-offset-2 hover:underline">
             Privacy Policy
           </a>
-          <a href="/terms/" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/terms/" className="underline-offset-2 hover:underline">
             Terms
           </a>
-          <a href="/llms.txt" className="text-[#A3A39E] underline-offset-2 hover:underline">
+          <a href="/llms.txt" className="underline-offset-2 hover:underline">
             llms.txt
           </a>
           <a
             href="mailto:hello@nootropic.fm"
-            className="inline-flex items-center gap-1 font-medium text-[#34D399] underline-offset-2 hover:underline"
+            className={`inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline ${
+              isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+            }`}
           >
             <Mail className="h-3 w-3" />
             <span>hello@nootropic.fm</span>
           </a>
           <a
             href="mailto:founders@nootropic.fm"
-            className="inline-flex items-center gap-1 font-medium text-[#34D399] underline-offset-2 hover:underline"
+            className={`inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline ${
+              isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+            }`}
           >
             <span>founders@nootropic.fm</span>
           </a>

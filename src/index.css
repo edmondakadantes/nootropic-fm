@@ -1175,15 +1175,93 @@ html[data-theme='daylight'] select option {
   color: #0F172A !important;
 }
 
-/* Pitch-Obsidian 3D Exploded Hardware Theater — High-Contrast Invariant Across Night & Daylight */
+/* ============================================================================
+ * APPLE KEYNOTE FLAGSHIP SHOWCASE SURFACES (Daylight #FFFFFF / Night #05080C)
+ * ============================================================================ */
+.apple-showcase-canvas {
+  background-color: #05080C;
+  color: #F5F5F7;
+}
+
+html[data-theme='daylight'] .apple-showcase-canvas {
+  background-color: #FFFFFF;
+  color: #0F172A;
+}
+
+.apple-glass-bar {
+  background: rgba(15, 21, 30, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html[data-theme='daylight'] .apple-glass-bar {
+  background: rgba(245, 245, 247, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 2px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+.apple-bento-card {
+  background: linear-gradient(180deg, rgba(16, 22, 32, 0.94) 0%, rgba(10, 14, 21, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 50px -28px rgba(0, 0, 0, 0.88);
+}
+
+html[data-theme='daylight'] .apple-bento-card {
+  background: #F5F5F7;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.04);
+}
+
+.apple-bento-card-featured {
+  background: linear-gradient(168deg, rgba(16, 36, 30, 0.92) 0%, rgba(9, 15, 20, 0.98) 100%);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(110, 231, 183, 0.18),
+    0 24px 60px -26px rgba(16, 185, 129, 0.25);
+}
+
+html[data-theme='daylight'] .apple-bento-card-featured {
+  background: linear-gradient(180deg, #FFFFFF 0%, #EFFAF5 100%);
+  border: 1px solid rgba(4, 120, 87, 0.32);
+  box-shadow:
+    0 18px 44px -22px rgba(4, 120, 87, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+@keyframes appleHotspotPing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.apple-hotspot-pulse {
+  animation: appleHotspotPing 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Pitch-Obsidian 3D Exploded Hardware Theater — Seamless Apple Stage Across Night & Daylight */
 .exploded-cinema-viewport {
   background-color: #05080C !important;
   color: #F8FAFC !important;
 }
 
 .exploded-cinema-viewport .exploded-hud-card {
-  background-color: rgba(8, 13, 19, 0.94) !important;
-  border-color: rgba(52, 211, 153, 0.38) !important;
+  background-color: rgba(8, 13, 19, 0.86) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
   box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.72) !important;
 }
 
@@ -1211,13 +1289,13 @@ html[data-theme='daylight'] .exploded-cinema-viewport {
 }
 
 html[data-theme='daylight'] .exploded-cinema-viewport.border-t {
-  background-color: #F8FAFC !important;
+  background-color: #FFFFFF !important;
 }
 
 html[data-theme='daylight'] .exploded-cinema-viewport .exploded-hud-card {
-  background-color: rgba(255, 255, 255, 0.96) !important;
-  border-color: rgba(5, 150, 105, 0.36) !important;
-  box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.12) !important;
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 6px 20px -6px rgba(15, 23, 42, 0.10) !important;
 }
 
 html[data-theme='daylight'] .exploded-cinema-viewport .ehud-title {
@@ -1245,6 +1323,7 @@ html[data-theme='daylight'] .exploded-cinema-viewport .ehud-cyan {
   .animate-ripple,
   .animate-ripple-delayed,
   .animate-float,
+  .apple-hotspot-pulse,
   .text-aurora {
     animation: none !important;
   }

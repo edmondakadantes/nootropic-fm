@@ -9,6 +9,7 @@ import {
   Layers,
   Pause,
   Play,
+  Plus,
   Radio,
   ShieldCheck,
   Sparkles,
@@ -68,7 +69,7 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     anchorY: 332,
     dayAnchorX: 163,
     dayAnchorY: 336,
-    elbowY: 152,
+    elbowY: 148,
     align: 'right',
     accent: 'emerald',
   },
@@ -93,7 +94,7 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     anchorY: 339,
     dayAnchorX: 696,
     dayAnchorY: 337,
-    elbowY: 152,
+    elbowY: 148,
     align: 'left',
     accent: 'cyan',
   },
@@ -118,7 +119,7 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     anchorY: 339,
     dayAnchorX: 541,
     dayAnchorY: 338,
-    elbowY: 152,
+    elbowY: 148,
     align: 'right',
     accent: 'emerald',
   },
@@ -143,7 +144,7 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     anchorY: 337,
     dayAnchorX: 834,
     dayAnchorY: 340,
-    elbowY: 152,
+    elbowY: 148,
     align: 'left',
     accent: 'emerald',
   },
@@ -168,7 +169,7 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     anchorY: 336,
     dayAnchorX: 356,
     dayAnchorY: 337,
-    elbowY: 152,
+    elbowY: 148,
     align: 'right',
     accent: 'cyan',
   },
@@ -193,7 +194,7 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     anchorY: 321,
     dayAnchorX: 431,
     dayAnchorY: 339,
-    elbowY: 152,
+    elbowY: 148,
     align: 'right',
     accent: 'emerald',
     isLock: true,
@@ -258,6 +259,7 @@ export function ExplodedEarbudsStage({
   studioUrl,
   onEnterStudio,
 }: ExplodedEarbudsStageProps) {
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const chimeCtxRef = useRef<AudioContext | null>(null);
 
@@ -266,28 +268,51 @@ export function ExplodedEarbudsStage({
   const [scrubSec, setScrubSec] = useState(0.9);
   const [durationSec, setDurationSec] = useState(DEFAULT_DURATION_SEC);
   const [audioChimeEnabled, setAudioChimeEnabled] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
   const isDay = themeMode === 'daylight';
   const prevIsDayRef = useRef(isDay);
   const scrubSecRef = useRef(scrubSec);
+  const durationSecRef = useRef(durationSec);
   const isPlayingRef = useRef(isPlaying);
+  const manualOverrideRef = useRef<{ active: boolean; scrollY: number }>({
+    active: false,
+    scrollY: 0,
+  });
+  const scrollTargetSecRef = useRef(0.9);
+  const scrollCurrentSecRef = useRef(0.9);
+  const scrollRafRef = useRef(0);
+  const initialMetadataSeekDoneRef = useRef(false);
+
   scrubSecRef.current = scrubSec;
+  durationSecRef.current = durationSec;
   isPlayingRef.current = isPlaying;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => setPrefersReducedMotion(mql.matches);
+    syncMotion();
+    mql.addEventListener('change', syncMotion);
+    return () => mql.removeEventListener('change', syncMotion);
+  }, []);
 
   useEffect(() => {
     if (prevIsDayRef.current === isDay) return;
     prevIsDayRef.current = isDay;
     const v = videoRef.current;
     if (!v) return;
-    const savedTime = Number.isFinite(v.currentTime) && v.currentTime > 0 ? v.currentTime : scrubSecRef.current;
+    const savedTime =
+      Number.isFinite(v.currentTime) && v.currentTime > 0 ? v.currentTime : scrubSecRef.current;
     const shouldResume = !v.paused || isPlayingRef.current;
     const restore = () => {
+      const targetTime = isPlayingRef.current ? savedTime : scrubSecRef.current;
       try {
-        v.currentTime = savedTime;
+        v.currentTime = targetTime;
       } catch {
         // Ignore seek before metadata ready
       }
-      if (shouldResume) {
+      if (shouldResume && isPlayingRef.current) {
         v.play().catch(() => {});
       } else {
         v.pause();
@@ -313,6 +338,9 @@ export function ExplodedEarbudsStage({
 
   useEffect(() => {
     return () => {
+      if (scrollRafRef.current) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+      }
       try {
         void chimeCtxRef.current?.close()?.catch(() => {});
       } catch {
@@ -376,13 +404,8 @@ export function ExplodedEarbudsStage({
     [audioChimeEnabled, ensureRunningChimeContext]
   );
 
-  // Sync play/pause & timeline smoothly ONLY when video is playing
-  const syncTimelineFromVideo = useCallback((vid: HTMLVideoElement) => {
-    const dur =
-      Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : DEFAULT_DURATION_SEC;
-    setDurationSec((prev) => (Math.abs(prev - dur) > 0.05 ? dur : prev));
-    const t = Math.min(dur, Math.max(0, vid.currentTime % dur));
-    const quantized = Math.round(t * 20) / 20;
+  const applyTimeToState = useCallback((tSec: number, dur: number) => {
+    const quantized = Math.round(tSec * 20) / 20;
     setScrubSec((prev) => (Math.abs(prev - quantized) >= 0.04 ? quantized : prev));
     const scale = dur / DEFAULT_DURATION_SEC;
     const normT = Math.min(DEFAULT_DURATION_SEC - 0.001, quantized / scale);
@@ -393,6 +416,45 @@ export function ExplodedEarbudsStage({
       setActiveIdx((prev) => (prev === match ? prev : match));
     }
   }, []);
+
+  const handleLoadedMetadata = useCallback(
+    (vid: HTMLVideoElement) => {
+      const dur =
+        Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : DEFAULT_DURATION_SEC;
+      setDurationSec((prev) => (Math.abs(prev - dur) > 0.05 ? dur : prev));
+      if (!initialMetadataSeekDoneRef.current && !manualOverrideRef.current.active && vid.paused) {
+        initialMetadataSeekDoneRef.current = true;
+        const desiredSec =
+          scrollTargetSecRef.current > 0
+            ? Math.min(dur - 0.05, Math.max(0, scrollTargetSecRef.current))
+            : Math.min(dur - 0.05, Math.max(0, (0.9 / DEFAULT_DURATION_SEC) * dur));
+        if (Math.abs(vid.currentTime - desiredSec) > 0.05) {
+          try {
+            vid.currentTime = desiredSec;
+          } catch {
+            // ignore
+          }
+        }
+        scrollCurrentSecRef.current = desiredSec;
+        scrollTargetSecRef.current = desiredSec;
+        applyTimeToState(desiredSec, dur);
+      }
+    },
+    [applyTimeToState]
+  );
+
+  // Sync play/pause & timeline smoothly ONLY when video is playing or after user seek
+  const syncTimelineFromVideo = useCallback(
+    (vid: HTMLVideoElement) => {
+      const dur =
+        Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : DEFAULT_DURATION_SEC;
+      setDurationSec((prev) => (Math.abs(prev - dur) > 0.05 ? dur : prev));
+      const t = Math.min(dur, Math.max(0, vid.currentTime % dur));
+      scrollCurrentSecRef.current = t;
+      applyTimeToState(t, dur);
+    },
+    [applyTimeToState]
+  );
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -410,13 +472,106 @@ export function ExplodedEarbudsStage({
     return () => window.cancelAnimationFrame(rafId);
   }, [isPlaying, compact, syncTimelineFromVideo]);
 
+  // 60fps Scroll-Linked Damped 3D Scrubbing (disabled on compact, playing, manual override, or reduced-motion)
+  useEffect(() => {
+    if (compact || prefersReducedMotion || typeof window === 'undefined') return undefined;
+
+    const tickDampedScrub = () => {
+      scrollRafRef.current = 0;
+      const vid = videoRef.current;
+      if (!vid || isPlayingRef.current || manualOverrideRef.current.active) return;
+
+      const dur = durationSecRef.current;
+      const target = scrollTargetSecRef.current;
+      const current = scrollCurrentSecRef.current;
+      const diff = target - current;
+
+      if (Math.abs(diff) < 0.008) {
+        scrollCurrentSecRef.current = target;
+        if (vid.paused && vid.readyState >= 1 && Math.abs(vid.currentTime - target) > 0.02) {
+          try {
+            vid.currentTime = target;
+          } catch {
+            // ignore
+          }
+        }
+        applyTimeToState(target, dur);
+        return;
+      }
+
+      const next = current + diff * 0.16;
+      scrollCurrentSecRef.current = next;
+      if (vid.paused && vid.readyState >= 1 && Math.abs(vid.currentTime - next) > 0.018) {
+        try {
+          vid.currentTime = next;
+        } catch {
+          // ignore
+        }
+      }
+      applyTimeToState(next, dur);
+      scrollRafRef.current = window.requestAnimationFrame(tickDampedScrub);
+    };
+
+    const handleScroll = () => {
+      const el = stageContainerRef.current;
+      const vid = videoRef.current;
+      if (!el || !vid) return;
+
+      // Never fight active Play 3D playback
+      if (isPlayingRef.current) return;
+
+      // Release manual chapter/slider lock only once user scrolls meaningfully (>140px)
+      if (manualOverrideRef.current.active) {
+        if (Math.abs(window.scrollY - manualOverrideRef.current.scrollY) < 140) {
+          return;
+        }
+        manualOverrideRef.current.active = false;
+      }
+
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 900;
+      // Map stage travel from its initial resting position down through viewport
+      // When scrollY === 0 (top <= vh*0.55), keep at 0.9s exploded showcase start;
+      // As user scrolls past the theater, smoothly scrub 0.9s -> 11.65s assembled.
+      const totalTravel = Math.max(240, rect.height * 0.85);
+      const scrolledInto = Math.max(0, Math.min(totalTravel, vh * 0.36 - rect.top));
+      const progress = scrolledInto / totalTravel;
+      const dur = durationSecRef.current;
+      const startSec = (0.9 / DEFAULT_DURATION_SEC) * dur;
+      const endSec = (11.65 / DEFAULT_DURATION_SEC) * dur;
+      scrollTargetSecRef.current = startSec + progress * (endSec - startSec);
+
+      if (!scrollRafRef.current) {
+        scrollRafRef.current = window.requestAnimationFrame(tickDampedScrub);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (scrollRafRef.current) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = 0;
+      }
+    };
+  }, [compact, prefersReducedMotion, applyTimeToState]);
+
   const handleSelectChapter = (idx: number) => {
     const target = EXPLODED_CHAPTERS[idx];
     if (!target) return;
+    initialMetadataSeekDoneRef.current = true;
+    if (typeof window !== 'undefined') {
+      manualOverrideRef.current = { active: true, scrollY: window.scrollY };
+    }
     const vid = videoRef.current;
     const dur =
       vid && Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : durationSec;
-    const scaledSeek = Math.min(dur - 0.05, Math.max(0, (target.seekSec / DEFAULT_DURATION_SEC) * dur));
+    const scaledSeek = Math.min(
+      dur - 0.05,
+      Math.max(0, (target.seekSec / DEFAULT_DURATION_SEC) * dur)
+    );
+    scrollCurrentSecRef.current = scaledSeek;
+    scrollTargetSecRef.current = scaledSeek;
     setActiveIdx(idx);
     setScrubSec(Math.round(scaledSeek * 20) / 20);
     if (vid) {
@@ -432,7 +587,13 @@ export function ExplodedEarbudsStage({
   };
 
   const handleScrubChange = (valSec: number) => {
+    initialMetadataSeekDoneRef.current = true;
+    if (typeof window !== 'undefined') {
+      manualOverrideRef.current = { active: true, scrollY: window.scrollY };
+    }
     const clamped = Math.max(0, Math.min(durationSec - 0.05, valSec));
+    scrollCurrentSecRef.current = clamped;
+    scrollTargetSecRef.current = clamped;
     setScrubSec(clamped);
     const normT = Math.min(
       DEFAULT_DURATION_SEC - 0.001,
@@ -459,6 +620,10 @@ export function ExplodedEarbudsStage({
   const handleTogglePlay = async () => {
     const vid = videoRef.current;
     if (!vid) return;
+    initialMetadataSeekDoneRef.current = true;
+    if (typeof window !== 'undefined') {
+      manualOverrideRef.current = { active: true, scrollY: window.scrollY };
+    }
     if (!vid.paused) {
       vid.pause();
       return;
@@ -521,8 +686,8 @@ export function ExplodedEarbudsStage({
   const hudEndX =
     chapter.align === 'right' ? Math.min(1060, elbowX + 110) : Math.max(140, elbowX - 110);
   const emeraldStroke = isDay ? '#047857' : '#34D399';
-  const cyanStroke = isDay ? '#0284C7' : '#38BDF8';
-  const emeraldDot = isDay ? '#059669' : '#6EE7B7';
+  const cyanStroke = isDay ? '#0369A1' : '#38BDF8';
+  const emeraldDot = isDay ? '#047857' : '#6EE7B7';
   const cyanDot = isDay ? '#0369A1' : '#7DD3FC';
   const strokeColor = chapter.accent === 'cyan' ? cyanStroke : emeraldStroke;
   const showLeader = normScrubSec < 10.6;
@@ -533,18 +698,28 @@ export function ExplodedEarbudsStage({
       <div
         data-testid="exploded-earbuds-compact"
         className={`space-y-3 rounded-2xl border p-3.5 ${
-          isDay ? 'border-emerald-700/30 bg-white shadow-sm' : 'border-emerald-400/35 bg-[#0B0C0E]'
+          isDay
+            ? 'border-slate-900/10 bg-[#F5F5F7] text-[#0F172A]'
+            : 'border-white/12 bg-[#0B1017] text-[#F5F5F7]'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex min-w-0 items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+          <div
+            className={`inline-flex min-w-0 items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] ${
+              isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+            }`}
+          >
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">3D Exploded Hardware Assembly · Inspection</span>
           </div>
           <button
             type="button"
             onClick={() => void handleTogglePlay()}
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-[#131518] px-3 py-1.5 text-[11px] font-semibold text-[#F3F1EC] hover:border-white/30"
+            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+              isDay
+                ? 'border-slate-900/15 bg-white text-[#0F172A] hover:border-slate-900/30'
+                : 'border-white/15 bg-[#131924] text-[#F5F5F7] hover:border-white/30'
+            }`}
           >
             {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             <span>{isPlaying ? 'Pause 3D' : 'Play 3D'}</span>
@@ -553,23 +728,24 @@ export function ExplodedEarbudsStage({
 
         {/* Dedicated 16:9 relative box containing ONLY video + aligned SVG + top HUD */}
         <div
-          className={`exploded-cinema-viewport relative aspect-[16/9] overflow-hidden rounded-xl border ${
-            isDay ? 'border-slate-300/80' : 'border-white/15'
+          className={`exploded-cinema-viewport relative aspect-[16/9] overflow-hidden rounded-xl ${
+            isDay ? 'border border-slate-900/10' : 'border border-white/12'
           }`}
         >
           <video
             ref={videoRef}
-            autoPlay
             muted
             loop
             playsInline
             preload="metadata"
             poster={posterSrc}
-            onLoadedMetadata={(e) => syncTimelineFromVideo(e.currentTarget)}
-            onSeeked={(e) => syncTimelineFromVideo(e.currentTarget)}
+            onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget)}
+            onSeeked={(e) => {
+              if (isPlayingRef.current) syncTimelineFromVideo(e.currentTarget);
+            }}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
-            className="h-full w-full object-cover block"
+            className="block h-full w-full object-cover"
           >
             <source src={webmSrc} type="video/webm" />
             <source src={mp4Src} type="video/mp4" />
@@ -604,7 +780,7 @@ export function ExplodedEarbudsStage({
             )}
           </svg>
 
-          <div className="exploded-hud-card pointer-events-none absolute left-2.5 top-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 backdrop-blur-md">
+          <div className="exploded-hud-card pointer-events-none absolute left-2.5 top-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border px-3 py-1 backdrop-blur-md">
             <span className="ehud-accent min-w-0 font-mono-tech text-[10px] font-bold uppercase tracking-wider truncate">
               {chapter.partTag}
             </span>
@@ -623,10 +799,14 @@ export function ExplodedEarbudsStage({
                 type="button"
                 onClick={() => handleSelectChapter(item.index)}
                 aria-pressed={active}
-                className={`min-h-[36px] rounded-lg border px-2.5 py-1.5 font-mono-tech text-[10.5px] font-semibold transition ${
+                className={`min-h-[36px] rounded-full border px-3 py-1 font-mono-tech text-[10.5px] font-semibold transition ${
                   active
-                    ? 'border-emerald-400/70 bg-[#16231E] text-[#34D399]'
-                    : 'border-white/10 bg-[#121417] text-[#D4D4CE] hover:border-white/25 hover:text-[#F3F1EC]'
+                    ? isDay
+                      ? 'border-emerald-700/45 bg-[#E6F7F0] text-[#065F46]'
+                      : 'border-emerald-400/70 bg-[#16231E] text-[#34D399]'
+                    : isDay
+                      ? 'border-slate-900/12 bg-white text-[#1E293B] hover:border-slate-900/25'
+                      : 'border-white/12 bg-[#121822] text-[#D4D4CE] hover:border-white/25 hover:text-white'
                 }`}
               >
                 {item.shortLabel}
@@ -635,11 +815,23 @@ export function ExplodedEarbudsStage({
           })}
         </div>
 
-        <div className="rounded-xl border border-white/10 bg-[#121417] p-3 text-xs space-y-1.5">
-          <div className="font-semibold text-[#F3F1EC]">{chapter.wowHeadline}</div>
-          <div className="text-[11px] font-semibold text-[#34D399]">{chapter.humanTakeaway}</div>
-          <p className="text-[11px] leading-relaxed text-[#D4D4CE]">{chapter.innerWorkExplanation}</p>
-          <p className="text-[10.5px] leading-relaxed text-[#A3A39E]">
+        <div
+          className={`rounded-xl border p-3.5 text-xs space-y-1.5 ${
+            isDay
+              ? 'border-slate-900/10 bg-white text-[#0F172A]'
+              : 'border-white/10 bg-[#101620] text-[#F5F5F7]'
+          }`}
+        >
+          <div className={`font-semibold ${isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'}`}>
+            {chapter.wowHeadline}
+          </div>
+          <div className={`text-[11px] font-semibold ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+            {chapter.humanTakeaway}
+          </div>
+          <p className={`text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+            {chapter.innerWorkExplanation}
+          </p>
+          <p className={`text-[10.5px] leading-relaxed ${isDay ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
             General wellness audio &amp; hardware for adults 18+. Not intended to diagnose, treat,
             cure, mitigate, or prevent any disease or condition.
           </p>
@@ -648,408 +840,492 @@ export function ExplodedEarbudsStage({
     );
   }
 
-  // Full-Width Main-Page Stage (heroEmbedded inside Section 1 or standalone section)
+  // Full-Bleed Seamless Apple Keynote 3D Hardware Theater
   const theaterBlock = (
-    <div
-      className={`overflow-hidden rounded-2xl sm:rounded-3xl border shadow-2xl ${
-        isDay ? 'border-slate-300/85 bg-white shadow-slate-900/10' : 'border-white/15 bg-[#0B0C0E]'
-      }`}
-    >
-        {/* Strict 16:9 Positioning Wrapper so SVG 1200x675 aligns 1:1 with video frames */}
-        <div className="exploded-cinema-viewport relative aspect-[16/9]">
-          <video
-            ref={videoRef}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            poster={posterSrc}
-            onLoadedMetadata={(e) => syncTimelineFromVideo(e.currentTarget)}
-            onSeeked={(e) => syncTimelineFromVideo(e.currentTarget)}
-            onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
-            className="h-full w-full object-cover block"
-            aria-label="3D Exploded-to-Assembled animation of NootropicFM Earbuds Pro components uniting magnetically"
-          >
-            <source src={webmSrc} type="video/webm" />
-            <source src={mp4Src} type="video/mp4" />
-          </video>
-
-          {/* 60fps Non-Interactive CAD Leader-Line & Reticle Overlay aligned strictly to 16:9 box */}
-          <svg
-            viewBox="0 0 1200 675"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            aria-hidden="true"
-          >
-            <defs>
-              <filter id="nfmLaserGlow" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="3.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
-
-            {normScrubSec < 10.4 &&
-              EXPLODED_CHAPTERS.slice(0, 5).map((item) => {
-                const isActive = item.index === activeIdx;
-                const itemAnchorX = isDay ? item.dayAnchorX : item.anchorX;
-                const itemAnchorY = isDay ? item.dayAnchorY : item.anchorY;
-                return (
-                  <g key={item.id}>
-                    <circle
-                      cx={itemAnchorX}
-                      cy={itemAnchorY}
-                      r={isActive ? 17 : 9}
-                      fill="none"
-                      stroke={item.accent === 'cyan' ? cyanStroke : emeraldStroke}
-                      strokeOpacity={isActive ? (isDay ? 0.96 : 0.92) : (isDay ? 0.48 : 0.35)}
-                      strokeWidth={isActive ? (isDay ? 2.4 : 2.2) : 1.3}
-                      strokeDasharray={isActive ? 'none' : '3 3'}
-                    />
-                    <circle
-                      cx={itemAnchorX}
-                      cy={itemAnchorY}
-                      r={isActive ? 5.5 : 3.2}
-                      fill={item.accent === 'cyan' ? cyanDot : emeraldDot}
-                      fillOpacity={isActive ? 1 : (isDay ? 0.75 : 0.6)}
-                    />
-                  </g>
-                );
-              })}
-
-            {showLeader && (
-              <g filter={isDay ? undefined : 'url(#nfmLaserGlow)'}>
-                <polyline
-                  points={`${activeAnchorX},${activeAnchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth={isDay ? '2.5' : '2.2'}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle cx={hudEndX} cy={chapter.elbowY} r="4.5" fill={strokeColor} />
-              </g>
-            )}
-          </svg>
-
-          {/* Top Floating HUD Telemetry Readout inside Pitch-Obsidian Safe Zone */}
-          <div className="pointer-events-none absolute inset-x-3 top-2 sm:inset-x-5 sm:top-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="exploded-hud-card inline-flex max-w-full items-center gap-2.5 rounded-xl border px-3 py-1.5 backdrop-blur-md">
-              <span
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  chapter.accent === 'cyan' ? 'bg-sky-400' : 'bg-emerald-400'
-                }`}
-              />
-              <div className="min-w-0">
-                <div
-                  className={`${
-                    chapter.accent === 'cyan' ? 'ehud-cyan' : 'ehud-accent'
-                  } font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] truncate`}
-                >
-                  {chapter.svgLabel}
-                </div>
-                <div className="ehud-body hidden sm:block text-[11px] font-medium truncate">
-                  {chapter.svgSubline}
-                </div>
-              </div>
-            </div>
-
-            <div className="exploded-hud-card hidden md:inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 font-mono-tech text-[10px] font-semibold backdrop-blur-md">
-              <span className="ehud-title">
-                {assemblyPct === 100
-                  ? 'READY TO WEAR · 100%'
-                  : 'TAP ANY PART BELOW TO EXPLORE'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Dedicated Scrubber Bar OUTSIDE 16:9 SVG Box (0 pointer collision, synced percentage) */}
-        <div
-          className={`exploded-cinema-viewport border-t px-4 py-3 sm:px-6 ${
-            isDay ? 'border-slate-300/80' : 'border-white/10'
-          }`}
+    <div ref={stageContainerRef} className="space-y-5">
+      {/* Full-Bleed 16:9 Seamless Video Stage (Zero Box-in-Box Borders; 1:1 1200x675 Coordinate Lock) */}
+      <div className="exploded-cinema-viewport relative aspect-[16/9] w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+        <video
+          ref={videoRef}
+          muted
+          loop
+          playsInline
+          preload="auto"
+          poster={posterSrc}
+          onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget)}
+          onSeeked={(e) => {
+            if (isPlayingRef.current) syncTimelineFromVideo(e.currentTarget);
+          }}
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          className="block h-full w-full object-cover"
+          aria-label="3D Exploded-to-Assembled animation of NootropicFM Earbuds Pro components uniting magnetically"
         >
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
-              <span className="ehud-accent font-bold uppercase tracking-wider">Inside View (6 Layers)</span>
-              <span className="ehud-body">↔</span>
-              <span className="ehud-title font-bold uppercase tracking-wider">
-                Snapped Together ({assemblyPct}%)
-              </span>
-            </div>
+          <source src={webmSrc} type="video/webm" />
+          <source src={mp4Src} type="video/mp4" />
+        </video>
 
-            <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5">
-              <input
-                type="range"
-                min={0}
-                max={Number((durationSec - 0.05).toFixed(2))}
-                step={0.05}
-                value={Math.min(scrubSec, durationSec - 0.05)}
-                onChange={(e) => handleScrubChange(Number(e.target.value))}
-                aria-label="3D Assembly Progress"
-                className="min-h-[28px] w-full sm:max-w-xs md:max-w-sm cursor-pointer accent-emerald-400"
-              />
-              {heroEmbedded && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => void handleTogglePlay()}
-                    data-testid="exploded-play-toggle"
-                    className="exploded-hud-card ehud-title inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-90"
-                  >
-                    {isPlaying ? <Pause className="h-3 w-3 shrink-0" /> : <Play className="h-3 w-3 shrink-0" />}
-                    <span>{isPlaying ? 'Pause 3D' : 'Play 3D'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void toggleSoundFx()}
-                    aria-pressed={audioChimeEnabled}
-                    className="exploded-hud-card ehud-title inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-90"
-                    title="Enable gentle WebAudio harmonic clicks when selecting hardware layers"
-                  >
-                    {audioChimeEnabled ? (
-                      <Volume2 className="h-3 w-3 shrink-0" />
-                    ) : (
-                      <VolumeX className="h-3 w-3 shrink-0" />
-                    )}
-                    <span>{audioChimeEnabled ? 'Chime On' : 'Chime'}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Dedicated Theme-Aware Part Inspector Deck */}
-        <div
-          className={`border-t p-4 sm:p-6 space-y-5 ${
-            isDay
-              ? 'border-slate-200 bg-white text-[#0F172A]'
-              : 'border-white/10 bg-[#101216] text-[#F3F1EC]'
-          }`}
+        {/* 60fps Non-Interactive CAD Leader-Line Overlay aligned 1:1 with 1200x675 video frames */}
+        <svg
+          viewBox="0 0 1200 675"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          aria-hidden="true"
         >
-          {/* 6 Interactive Part Pills (>= 44px touch targets) */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            {EXPLODED_CHAPTERS.map((item) => {
-              const active = activeIdx === item.index;
+          <defs>
+            <filter id="nfmLaserGlow" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          {normScrubSec < 10.4 &&
+            EXPLODED_CHAPTERS.slice(0, 5).map((item) => {
+              const isActive = item.index === activeIdx;
+              const itemAnchorX = isDay ? item.dayAnchorX : item.anchorX;
+              const itemAnchorY = isDay ? item.dayAnchorY : item.anchorY;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`exploded-part-pill-${item.index}`}
-                  onClick={() => handleSelectChapter(item.index)}
-                  aria-pressed={active}
-                  className={`min-h-[48px] rounded-xl border px-3 py-2 text-left transition ${
-                    active
-                      ? isDay
-                        ? 'border-emerald-700/60 bg-[#E6F7F0] text-[#065F46] shadow-sm ring-1 ring-emerald-700/20'
-                        : 'border-emerald-400/70 bg-[#16231E] text-[#F3F1EC]'
-                      : isDay
-                        ? 'border-slate-200 bg-[#F8FAFC] text-[#1E293B] hover:border-slate-300'
-                        : 'border-white/10 bg-[#14161A] text-[#D4D4CE] hover:border-white/25'
-                  }`}
-                >
-                  <div
-                    className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
-                      active
-                        ? isDay
-                          ? 'text-[#065F46]'
-                          : 'text-[#34D399]'
-                        : isDay
-                          ? 'text-[#334155]'
-                          : 'text-[#34D399]'
-                    }`}
-                  >
-                    {item.shortLabel}
-                  </div>
-                  <div
-                    className={`mt-0.5 text-[11px] font-semibold line-clamp-1 ${
-                      isDay ? 'text-[#0F172A]' : active ? 'text-[#F3F1EC]' : 'text-[#D4D4CE]'
-                    }`}
-                  >
-                    {item.pillSubtitle}
-                  </div>
-                </button>
+                <g key={item.id}>
+                  <circle
+                    cx={itemAnchorX}
+                    cy={itemAnchorY}
+                    r={isActive ? 19 : 11}
+                    fill="none"
+                    stroke={item.accent === 'cyan' ? cyanStroke : emeraldStroke}
+                    strokeOpacity={isActive ? (isDay ? 0.92 : 0.9) : isDay ? 0.35 : 0.28}
+                    strokeWidth={isActive ? 2.2 : 1.2}
+                    strokeDasharray={isActive ? 'none' : '3 3'}
+                  />
+                  <circle
+                    cx={itemAnchorX}
+                    cy={itemAnchorY}
+                    r={isActive ? 4.5 : 2.6}
+                    fill={item.accent === 'cyan' ? cyanDot : emeraldDot}
+                    fillOpacity={isActive ? 1 : 0.55}
+                  />
+                </g>
               );
             })}
+
+          {showLeader && (
+            <g filter={isDay ? undefined : 'url(#nfmLaserGlow)'}>
+              <polyline
+                points={`${activeAnchorX},${activeAnchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
+                fill="none"
+                stroke={strokeColor}
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle cx={hudEndX} cy={chapter.elbowY} r="4" fill={strokeColor} />
+            </g>
+          )}
+        </svg>
+
+        {/* Interactive Apple Optical '+' Hotspots directly over the 6 hardware parts (>= 36-44px hit targets) */}
+        <div className="absolute inset-0 z-10 pointer-events-none">
+          {EXPLODED_CHAPTERS.map((item) => {
+            const rawX = isDay ? item.dayAnchorX : item.anchorX;
+            const rawY = isDay ? item.dayAnchorY : item.anchorY;
+            // When exploded, gently elevate the Lock node slightly so all 6 hotspots remain cleanly tappable on 375px mobile
+            const displayY = item.isLock && normScrubSec < 9.8 ? rawY - 68 : rawY;
+            const leftPct = (rawX / 1200) * 100;
+            const topPct = (displayY / 675) * 100;
+            const active = activeIdx === item.index;
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`exploded-hotspot-${item.index}`}
+                onClick={() => handleSelectChapter(item.index)}
+                aria-label={`Inspect ${item.shortLabel}: ${item.pillSubtitle}`}
+                aria-pressed={active}
+                style={{ left: `${leftPct}%`, top: `${topPct}%` }}
+                className="pointer-events-auto group absolute -translate-x-1/2 -translate-y-1/2 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                {!active && !prefersReducedMotion && (
+                  <span
+                    aria-hidden="true"
+                    className={`apple-hotspot-pulse absolute h-6 w-6 sm:h-7 sm:w-7 rounded-full border ${
+                      isDay ? 'border-emerald-700/50' : 'border-emerald-400/55'
+                    }`}
+                  />
+                )}
+                <span
+                  aria-hidden="true"
+                  className={`relative flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border shadow-md backdrop-blur-md transition-all duration-200 group-hover:scale-110 ${
+                    active
+                      ? isDay
+                        ? 'scale-110 border-[#047857] bg-[#047857] text-white'
+                        : 'scale-110 border-[#34D399] bg-[#34D399] text-[#05080C]'
+                      : isDay
+                        ? 'border-slate-900/20 bg-white/95 text-[#0F172A] group-hover:border-[#047857]'
+                        : 'border-white/30 bg-[#0B111A]/90 text-white group-hover:border-[#34D399]'
+                  }`}
+                >
+                  <Plus
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      active ? 'rotate-45' : ''
+                    }`}
+                  />
+                </span>
+                <span
+                  className={`pointer-events-none absolute left-1/2 top-full mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono-tech text-[9.5px] font-bold shadow-sm transition-opacity md:inline-flex ${
+                    active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  } ${
+                    isDay
+                      ? 'border-slate-900/12 bg-white/95 text-[#0F172A]'
+                      : 'border-white/15 bg-[#090E15]/95 text-[#F5F5F7]'
+                  }`}
+                >
+                  {item.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Minimal Floating Apple HUD Readouts inside Safe Zone */}
+        <div className="pointer-events-none absolute inset-x-3 top-2.5 sm:inset-x-5 sm:top-4 z-20 flex flex-wrap items-center justify-between gap-2">
+          <div className="exploded-hud-card inline-flex max-w-full items-center gap-2.5 rounded-full border px-3.5 py-1.5 backdrop-blur-xl">
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                chapter.accent === 'cyan'
+                  ? isDay
+                    ? 'bg-[#0369A1]'
+                    : 'bg-sky-400'
+                  : isDay
+                    ? 'bg-[#047857]'
+                    : 'bg-emerald-400'
+              }`}
+            />
+            <div className="min-w-0 flex items-center gap-2">
+              <span
+                className={`${
+                  chapter.accent === 'cyan' ? 'ehud-cyan' : 'ehud-accent'
+                } font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] truncate`}
+              >
+                {chapter.svgLabel}
+              </span>
+              <span className="ehud-body hidden lg:inline text-[11px] font-medium truncate">
+                · {chapter.svgSubline}
+              </span>
+            </div>
           </div>
 
-          {/* Active Component WOW Effect Explanation Card */}
-          <div
-            data-testid="exploded-active-callout"
-            className="rounded-2xl border border-white/12 bg-[#0B0C0E] p-4 sm:p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
-          >
-            <div className="space-y-2 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                  <ActiveIcon className="h-3 w-3 shrink-0" />
-                  <span>{chapter.partTag}</span>
-                </span>
-                <span className="rounded-md border border-white/12 bg-[#131518] px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#D4D4CE]">
-                  {chapter.exclusiveProofPill}
-                </span>
-              </div>
+          <div className="exploded-hud-card hidden md:inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono-tech text-[10px] font-semibold backdrop-blur-xl">
+            <span className="ehud-title">
+              {assemblyPct === 100 ? 'ASSEMBLED · 100%' : 'SCROLL OR TAP + TO INSPECT'}
+            </span>
+          </div>
+        </div>
+      </div>
 
-              <h3 className="font-display text-xl font-bold tracking-tight text-[#F3F1EC] sm:text-2xl">
-                {chapter.wowHeadline}
-              </h3>
+      {/* Sleek Apple Scrubber & Playback Control Bar */}
+      <div className="apple-glass-bar rounded-2xl px-4 py-3 sm:px-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
+            <span className={`font-bold uppercase tracking-wider ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+              Inside View (6 Layers)
+            </span>
+            <span className={isDay ? 'text-[#475569]' : 'text-[#94A3B8]'}>↔</span>
+            <span className={`font-bold uppercase tracking-wider ${isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'}`}>
+              Snapped Together ({assemblyPct}%)
+            </span>
+          </div>
 
-              <p className="text-xs font-semibold text-[#34D399] sm:text-sm">
-                {chapter.humanTakeaway}
-              </p>
-
-              <p className="text-xs leading-relaxed text-[#D4D4CE] sm:text-sm">
-                {chapter.innerWorkExplanation}
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {onReserveEarbudsPro && (
+          <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5">
+            <input
+              type="range"
+              min={0}
+              max={Number((durationSec - 0.05).toFixed(2))}
+              step={0.05}
+              value={Math.min(scrubSec, durationSec - 0.05)}
+              onChange={(e) => handleScrubChange(Number(e.target.value))}
+              aria-label="3D Assembly Progress"
+              className="min-h-[28px] w-full sm:max-w-xs md:max-w-sm cursor-pointer accent-emerald-400"
+            />
+            {heroEmbedded && (
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={onReserveEarbudsPro}
-                  className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+                  onClick={() => void handleTogglePlay()}
+                  data-testid="exploded-play-toggle"
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    isDay
+                      ? 'border-slate-900/15 bg-white text-[#0F172A] shadow-xs hover:border-slate-900/35'
+                      : 'border-white/15 bg-[#121822] text-[#F5F5F7] hover:border-white/35'
+                  }`}
                 >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span>Reserve Earbuds Pro ($249)</span>
+                  {isPlaying ? <Pause className="h-3.5 w-3.5 shrink-0" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
+                  <span>{isPlaying ? 'Pause 3D' : 'Play 3D'}</span>
                 </button>
-              )}
-              {studioUrl && (
-                <a
-                  href={studioUrl}
-                  onClick={onEnterStudio}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-4 py-2.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                <button
+                  type="button"
+                  onClick={() => void toggleSoundFx()}
+                  aria-pressed={audioChimeEnabled}
+                  className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                    audioChimeEnabled
+                      ? isDay
+                        ? 'border-emerald-700/40 bg-[#E6F7F0] text-[#065F46]'
+                        : 'border-emerald-400/55 bg-emerald-500/15 text-[#34D399]'
+                      : isDay
+                        ? 'border-slate-900/15 bg-white text-[#334155] hover:border-slate-900/35 hover:text-[#0F172A]'
+                        : 'border-white/15 bg-[#121822] text-[#CBD5E1] hover:border-white/35 hover:text-white'
+                  }`}
+                  title="Enable gentle WebAudio harmonic clicks when selecting hardware layers"
                 >
-                  <span>Test Studio Free Today</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                </a>
-              )}
-            </div>
+                  {audioChimeEnabled ? (
+                    <Volume2 className="h-3.5 w-3.5 shrink-0" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <span>{audioChimeEnabled ? 'Chime On' : 'Chime'}</span>
+                </button>
+              </div>
+            )}
           </div>
+        </div>
+      </div>
 
-          {/* 3-Column Exclusive Loop Comparison Bar */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
-                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+      {/* 6 Interactive Part Pills + Human Explanation Bento */}
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {EXPLODED_CHAPTERS.map((item) => {
+            const active = activeIdx === item.index;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-testid={`exploded-part-pill-${item.index}`}
+                onClick={() => handleSelectChapter(item.index)}
+                aria-pressed={active}
+                className={`min-h-[50px] rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                  active
+                    ? isDay
+                      ? 'border-emerald-700/50 bg-[#E6F7F0] text-[#065F46] shadow-xs ring-1 ring-emerald-700/15'
+                      : 'border-emerald-400/65 bg-[#10231C] text-[#F5F5F7]'
+                    : isDay
+                      ? 'border-slate-900/10 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/25 hover:bg-[#ECEEEF]'
+                      : 'border-white/10 bg-[#0D121A] text-[#CBD5E1] hover:border-white/25 hover:text-white'
                 }`}
               >
-                ORDINARY &quot;BLIND&quot; EARBUDS VS. LIVE BODY-READING SOUND
-              </div>
-              <span className={`text-[11px] ${isDay ? 'text-[#334155]' : 'text-[#A3A39E]'}`}>
-                Try the AI sound free in your browser today · Add Earbuds Pro for automatic body-reading tuning
+                <div
+                  className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                    active
+                      ? isDay
+                        ? 'text-[#065F46]'
+                        : 'text-[#34D399]'
+                      : isDay
+                        ? 'text-[#334155]'
+                        : 'text-[#34D399]'
+                  }`}
+                >
+                  {item.shortLabel}
+                </div>
+                <div
+                  className={`mt-0.5 text-[11px] font-semibold line-clamp-1 ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  {item.pillSubtitle}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Component Apple Bento Callout */}
+        <div
+          data-testid="exploded-active-callout"
+          className={`rounded-3xl p-5 sm:p-7 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between ${
+            isDay ? 'apple-bento-card' : 'apple-bento-card'
+          }`}
+        >
+          <div className="space-y-2.5 max-w-3xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                  isDay
+                    ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46]'
+                    : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
+                }`}
+              >
+                <ActiveIcon className="h-3 w-3 shrink-0" />
+                <span>{chapter.partTag}</span>
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold ${
+                  isDay
+                    ? 'border-slate-900/12 bg-white text-[#334155]'
+                    : 'border-white/12 bg-[#141B26] text-[#CBD5E1]'
+                }`}
+              >
+                {chapter.exclusiveProofPill}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              {COMPARISON_TIERS.map((tier) => (
-                <div
-                  key={tier.id}
-                  className={`rounded-2xl border p-4 space-y-2.5 ${
-                    tier.highlight
-                      ? isDay
-                        ? 'border-emerald-700/55 bg-[#E6F7F0] shadow-sm ring-1 ring-emerald-700/20'
-                        : 'border-emerald-400/60 bg-[#121D19]'
-                      : isDay
-                        ? 'border-slate-200 bg-[#F8FAFC]'
-                        : 'border-white/10 bg-[#0B0C0E]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span
-                      className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
-                        isDay
-                          ? tier.highlight
-                            ? 'text-[#065F46]'
-                            : 'text-[#334155]'
-                          : 'text-[#34D399]'
-                      }`}
-                    >
-                      {tier.badge}
-                    </span>
-                    {tier.highlight ? (
-                      <Radio
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          isDay ? 'text-[#065F46]' : 'text-[#34D399]'
-                        }`}
-                      />
-                    ) : tier.id === 'generic' ? (
-                      <X
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          isDay ? 'text-[#475569]' : 'text-[#A3A39E]'
-                        }`}
-                      />
-                    ) : null}
-                  </div>
-                  <div
-                    className={`font-display text-sm font-bold ${
-                      isDay ? 'text-[#0F172A]' : 'text-[#F3F1EC]'
-                    }`}
-                  >
-                    {tier.label}
-                  </div>
-                  <div
-                    className={`text-xs font-semibold ${
-                      isDay ? 'text-[#1E293B]' : 'text-[#D4D4CE]'
-                    }`}
-                  >
-                    {tier.headline}
-                  </div>
-                  <ul
-                    className={`space-y-1.5 text-[11px] leading-relaxed ${
-                      isDay ? 'text-[#334155]' : 'text-[#A3A39E]'
-                    }`}
-                  >
-                    {tier.points.map((pt) => (
-                      <li key={pt} className="flex items-start gap-1.5">
-                        <Check
-                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                            tier.highlight
-                              ? isDay
-                                ? 'text-[#065F46]'
-                                : 'text-[#34D399]'
-                              : isDay
-                                ? 'text-[#475569]'
-                                : 'text-[#8E8E88]'
-                          }`}
-                        />
-                        <span>{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            <h3
+              className={`font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl ${
+                isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+              }`}
+            >
+              {chapter.wowHeadline}
+            </h3>
+
+            <p className={`text-xs font-semibold sm:text-sm ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+              {chapter.humanTakeaway}
+            </p>
+
+            <p className={`text-xs leading-relaxed sm:text-sm ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+              {chapter.innerWorkExplanation}
+            </p>
           </div>
 
-          <p
-            className={`flex items-start gap-2 text-[11px] leading-relaxed ${
-              isDay ? 'text-[#334155]' : 'text-[#A3A39E]'
-            }`}
-          >
-            <ShieldCheck
-              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onReserveEarbudsPro && (
+              <button
+                type="button"
+                onClick={onReserveEarbudsPro}
+                className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>Reserve Earbuds Pro ($249)</span>
+              </button>
+            )}
+            {studioUrl && (
+              <a
+                href={studioUrl}
+                onClick={onEnterStudio}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-semibold transition ${
+                  isDay
+                    ? 'border-slate-900/15 bg-white text-[#0F172A] hover:border-slate-900/35'
+                    : 'border-white/15 bg-[#141B26] text-[#F5F5F7] hover:border-white/35'
+                }`}
+              >
+                <span>Test Studio Free Today</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* 3-Column Exclusive Loop Comparison Bento */}
+        <div className="space-y-3 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div
+              className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
                 isDay ? 'text-[#065F46]' : 'text-[#34D399]'
               }`}
-            />
-            <span>
-              General cognitive wellness audio &amp; adaptive acoustic hardware for adults 18+. Not a
-              medical device and not intended to diagnose, treat, cure, mitigate, or prevent any
-              disease or condition.
+            >
+              ORDINARY &quot;BLIND&quot; EARBUDS VS. LIVE BODY-READING SOUND
+            </div>
+            <span className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#94A3B8]'}`}>
+              Try the AI sound free in your browser today · Add Earbuds Pro for automatic body-reading tuning
             </span>
-          </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+            {COMPARISON_TIERS.map((tier) => (
+              <div
+                key={tier.id}
+                className={`rounded-3xl p-5 space-y-3 ${
+                  tier.highlight ? 'apple-bento-card-featured' : 'apple-bento-card'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span
+                    className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                      isDay
+                        ? tier.highlight
+                          ? 'text-[#065F46]'
+                          : 'text-[#334155]'
+                        : 'text-[#34D399]'
+                    }`}
+                  >
+                    {tier.badge}
+                  </span>
+                  {tier.highlight ? (
+                    <Radio
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                      }`}
+                    />
+                  ) : tier.id === 'generic' ? (
+                    <X
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isDay ? 'text-[#475569]' : 'text-[#94A3B8]'
+                      }`}
+                    />
+                  ) : null}
+                </div>
+                <div
+                  className={`font-display text-base font-bold tracking-tight ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  {tier.label}
+                </div>
+                <div
+                  className={`text-xs font-semibold leading-snug ${
+                    isDay ? 'text-[#1E293B]' : 'text-[#E2E8F0]'
+                  }`}
+                >
+                  {tier.headline}
+                </div>
+                <ul
+                  className={`space-y-1.5 text-xs leading-relaxed ${
+                    isDay ? 'text-[#334155]' : 'text-[#94A3B8]'
+                  }`}
+                >
+                  {tier.points.map((pt) => (
+                    <li key={pt} className="flex items-start gap-2">
+                      <Check
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                          tier.highlight
+                            ? isDay
+                              ? 'text-[#065F46]'
+                              : 'text-[#34D399]'
+                            : isDay
+                              ? 'text-[#475569]'
+                              : 'text-[#94A3B8]'
+                        }`}
+                      />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
+
+        <p
+          className={`flex items-start gap-2 text-[11px] leading-relaxed ${
+            isDay ? 'text-[#475569]' : 'text-[#94A3B8]'
+          }`}
+        >
+          <ShieldCheck
+            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+              isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+            }`}
+          />
+          <span>
+            General cognitive wellness audio &amp; adaptive acoustic hardware for adults 18+. Not a
+            medical device and not intended to diagnose, treat, cure, mitigate, or prevent any
+            disease or condition.
+          </span>
+        </p>
       </div>
+    </div>
   );
 
   if (heroEmbedded) {
     return (
-      <div id="earbuds-3d" data-testid="exploded-earbuds-stage" className="scroll-mt-28 space-y-4">
+      <div id="earbuds-3d" data-testid="exploded-earbuds-stage" className="scroll-mt-28">
         {theaterBlock}
       </div>
     );
@@ -1059,25 +1335,36 @@ export function ExplodedEarbudsStage({
     <section
       id="earbuds-3d"
       data-testid="exploded-earbuds-stage"
-      className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 lg:p-10 space-y-6"
+      className="scroll-mt-28 space-y-6 py-4"
     >
       {/* Standalone Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-3xl space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+          <div
+            className={`inline-flex items-center gap-2 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+              isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+            }`}
+          >
             <Cpu className="h-3.5 w-3.5 shrink-0" />
             <span>NootropicFM Earbuds Pro · $249 · Live Body-Reading Hardware</span>
           </div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-4xl lg:leading-[1.08]">
+          <h2
+            className={`font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl lg:leading-[1.06] ${
+              isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+            }`}
+          >
             Earbuds That Feel Your State.{' '}
             <span className="text-aurora">And Tune Your Mind, Live.</span>
           </h2>
-          <p className="text-sm leading-relaxed text-[#D4D4CE] sm:text-base">
+          <p className={`text-sm leading-relaxed sm:text-base ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
             Six tiny precision layers snap into one cordless{' '}
-            <strong className="text-[#F3F1EC]">Orbital Ring</strong>. Tap any floating piece below
-            or drag the slider to see how Earbuds Pro sense your pulse &amp; tension inside your ear
-            and steer the sound in real time via{' '}
-            <code className="font-mono-tech text-[#34D399]">NootropicFM Earbuds Pro</code>.
+            <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>Orbital Ring</strong>. Tap
+            any floating piece below or drag the slider to see how Earbuds Pro sense your pulse &amp;
+            tension inside your ear and steer the sound in real time via{' '}
+            <code className={`font-mono-tech ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+              NootropicFM Earbuds Pro
+            </code>
+            .
           </p>
         </div>
 
@@ -1086,7 +1373,7 @@ export function ExplodedEarbudsStage({
             type="button"
             onClick={() => void handleTogglePlay()}
             data-testid="exploded-play-toggle"
-            className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+            className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold"
           >
             {isPlaying ? <Pause className="h-3.5 w-3.5 shrink-0" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
             <span>{isPlaying ? 'Pause Assembly' : 'Play 3D Assembly'}</span>
@@ -1096,10 +1383,14 @@ export function ExplodedEarbudsStage({
             type="button"
             onClick={() => void toggleSoundFx()}
             aria-pressed={audioChimeEnabled}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
               audioChimeEnabled
-                ? 'border-emerald-400/60 bg-emerald-500/15 text-[#34D399]'
-                : 'border-white/15 bg-[#131518] text-[#D4D4CE] hover:border-white/30 hover:text-[#F3F1EC]'
+                ? isDay
+                  ? 'border-emerald-700/45 bg-[#E6F7F0] text-[#065F46]'
+                  : 'border-emerald-400/60 bg-emerald-500/15 text-[#34D399]'
+                : isDay
+                  ? 'border-slate-900/15 bg-white text-[#334155] hover:border-slate-900/35 hover:text-[#0F172A]'
+                  : 'border-white/15 bg-[#121822] text-[#CBD5E1] hover:border-white/30 hover:text-white'
             }`}
             title="Enable gentle WebAudio harmonic clicks when selecting hardware layers"
           >

@@ -74,6 +74,8 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
       : 'night'
   );
 
+  const isDay = themeMode === 'daylight';
+
   useEffect(() => {
     if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
     const sync = () => {
@@ -118,23 +120,50 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-md">
-      <div className="animate-step glass-stage my-auto w-full max-w-2xl rounded-2xl p-5 sm:p-7 space-y-5">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 backdrop-blur-md ${
+        isDay ? 'bg-slate-900/45' : 'bg-black/80'
+      }`}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="NootropicFM Sound Systems Hardware Lab"
+        className={`animate-step my-auto w-full max-w-2xl rounded-3xl border p-5 sm:p-7 space-y-5 shadow-2xl ${
+          isDay
+            ? 'border-slate-900/12 bg-white text-[#0F172A]'
+            : 'border-white/15 bg-[#090D14] text-[#F5F5F7]'
+        }`}
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] text-[#34D399]">
+          <div className="space-y-1.5">
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] ${
+                isDay
+                  ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46]'
+                  : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
+              }`}
+            >
               <Radio className="h-3 w-3" />
               NootropicFM Sound Systems · Acoustic Hardware Lab
             </div>
-            <h2 className="font-display text-xl font-semibold tracking-tight text-[#F3F1EC] sm:text-2xl">
+            <h2
+              className={`font-display text-xl font-bold tracking-[-0.025em] sm:text-2xl ${
+                isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+              }`}
+            >
               Why In-Ear Buds Unlock the Full Effect — And What Earbuds Pro Adds
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#8E8E88] transition hover:bg-white/10 hover:text-[#F3F1EC]"
+            className={`rounded-full p-2 transition ${
+              isDay
+                ? 'text-[#475569] hover:bg-[#F5F5F7] hover:text-[#0F172A]'
+                : 'text-[#94A3B8] hover:bg-white/10 hover:text-white'
+            }`}
             aria-label="Close Sound Systems modal"
           >
             <X className="h-4 w-4" />
@@ -143,34 +172,58 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
 
         {/* 3 Plain-English Laws of In-Ear Tuning */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+          <div
+            className={`rounded-2xl border p-3.5 space-y-1.5 ${
+              isDay ? 'border-slate-900/8 bg-[#F5F5F7]' : 'border-white/10 bg-[#0E141E]'
+            }`}
+          >
+            <div
+              className={`inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+              }`}
+            >
               <Headphones className="h-3.5 w-3.5" />
-              1. Pure Left &amp; Right Channels
+              1. Pure Left &amp; Right
             </div>
-            <p className="text-[11px] leading-relaxed text-[#A3A39E]">
-              Open laptop speakers mix Left and Right sound together in the room, flattening the 3D
-              focus field. In-ear buds keep each ear cleanly separated.
+            <p className={`text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+              Open laptop speakers mix Left and Right sound in the room. In-ear buds keep each ear
+              cleanly separated.
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+          <div
+            className={`rounded-2xl border p-3.5 space-y-1.5 ${
+              isDay ? 'border-slate-900/8 bg-[#F5F5F7]' : 'border-white/10 bg-[#0E141E]'
+            }`}
+          >
+            <div
+              className={`inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+              }`}
+            >
               <Waves className="h-3.5 w-3.5" />
-              2. Quiet, Sealed Focus Bubble
+              2. Quiet Sealed Bubble
             </div>
-            <p className="text-[11px] leading-relaxed text-[#A3A39E]">
-              A snug silicone or foam tip blocks chatter and seals tiny focus pulses comfortably — no
-              loud volume needed.
+            <p className={`text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+              A snug tip blocks room chatter and seals delicate focus pulses comfortably — zero loud
+              volume needed.
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+          <div
+            className={`rounded-2xl border p-3.5 space-y-1.5 ${
+              isDay ? 'border-slate-900/8 bg-[#F5F5F7]' : 'border-white/10 bg-[#0E141E]'
+            }`}
+          >
+            <div
+              className={`inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+              }`}
+            >
               <Cpu className="h-3.5 w-3.5" />
-              3. Live Pulse &amp; Stress Sensing
+              3. Live Pulse Sensing
             </div>
-            <p className="text-[11px] leading-relaxed text-[#A3A39E]">
-              Earbuds Pro avoid blurry Bluetooth compression and add tiny in-ear sensors that steer
-              the sound to your live pulse and tension.
+            <p className={`text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+              Earbuds Pro avoid blurry Bluetooth compression and read pulse and tension live inside
+              your ear.
             </p>
           </div>
         </div>
@@ -178,7 +231,13 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
         {/* Lazy-Loaded 3D Exploded Hardware Preview */}
         <Suspense
           fallback={
-            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 text-center font-mono-tech text-[11px] text-[#A3A39E]">
+            <div
+              className={`rounded-2xl border p-4 text-center font-mono-tech text-[11px] ${
+                isDay
+                  ? 'border-slate-900/10 bg-[#F5F5F7] text-[#334155]'
+                  : 'border-white/10 bg-[#0E141E] text-[#CBD5E1]'
+              }`}
+            >
               Loading 3D Hardware Assembly Stage...
             </div>
           }
@@ -189,10 +248,14 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
         {/* Hardware Lineup */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#F3F1EC]">
+            <span className={`font-semibold ${isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'}`}>
               Upcoming Hardware Ecosystem · Select to Reserve Priority Access:
             </span>
-            <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[#34D399]">
+            <span
+              className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+              }`}
+            >
               Founding Waitlist
             </span>
           </div>
@@ -208,32 +271,56 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
                     setSelectedProduct(item.code);
                     setReservedQueue(null);
                   }}
-                  className={`w-full rounded-xl border p-3.5 text-left transition-all ${
+                  className={`w-full rounded-2xl border p-3.5 text-left transition-all ${
                     active
-                      ? 'border-emerald-400/65 bg-emerald-500/[0.09] text-[#F3F1EC]'
-                      : 'border-white/10 bg-[#121417] text-[#D4D4CE] hover:border-white/25'
+                      ? isDay
+                        ? 'border-emerald-700/50 bg-[#EFFAF5] text-[#0F172A] ring-1 ring-emerald-700/15'
+                        : 'border-emerald-400/65 bg-emerald-500/[0.09] text-[#F5F5F7]'
+                      : isDay
+                        ? 'border-slate-900/10 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/25'
+                        : 'border-white/10 bg-[#0E141E] text-[#CBD5E1] hover:border-white/25'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                      <span
+                        className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                          isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                        }`}
+                      >
                         {item.series}
                       </span>
-                      <span className="rounded border border-white/12 bg-[#0B0C0E] px-2 py-0.5 font-mono-tech text-[9.5px] text-[#D4D4CE]">
+                      <span
+                        className={`rounded-full border px-2 py-0.5 font-mono-tech text-[9.5px] font-semibold ${
+                          isDay
+                            ? 'border-slate-900/12 bg-white text-[#334155]'
+                            : 'border-white/12 bg-[#090D14] text-[#CBD5E1]'
+                        }`}
+                      >
                         {item.badge}
                       </span>
                     </div>
                     {active && (
-                      <span className="inline-flex items-center gap-1 font-mono-tech text-[10px] font-bold text-[#34D399]">
+                      <span
+                        className={`inline-flex items-center gap-1 font-mono-tech text-[10px] font-bold ${
+                          isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                        }`}
+                      >
                         <Check className="h-3 w-3" /> Selected
                       </span>
                     )}
                   </div>
-                  <div className="mt-1 text-sm font-semibold text-[#F3F1EC]">{item.name}</div>
-                  <div className="mt-0.5 font-mono-tech text-[10.5px] text-[#34D399]">
+                  <div className={`mt-1 text-sm font-semibold ${isDay ? 'text-[#0F172A]' : 'text-white'}`}>
+                    {item.name}
+                  </div>
+                  <div
+                    className={`mt-0.5 font-mono-tech text-[10.5px] font-medium ${
+                      isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                    }`}
+                  >
                     {item.specLine}
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[#A3A39E]">
+                  <p className={`mt-1 text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#94A3B8]'}`}>
                     {item.description}
                   </p>
                 </button>
@@ -244,14 +331,22 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
 
         {/* Waitlist Form */}
         {reservedQueue !== null ? (
-          <div className="animate-rise flex items-center justify-between gap-3 rounded-xl border border-emerald-400/45 bg-emerald-500/12 px-4 py-3.5 text-xs text-[#F3F1EC]">
+          <div
+            className={`animate-rise flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 text-xs ${
+              isDay
+                ? 'border-emerald-700/35 bg-[#E6F7F0] text-[#0F172A]'
+                : 'border-emerald-400/45 bg-emerald-500/12 text-[#F5F5F7]'
+            }`}
+          >
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-[#34D399]" />
+              <CheckCircle2
+                className={`h-5 w-5 shrink-0 ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}
+              />
               <div>
-                <div className="font-semibold text-[#F3F1EC]">
+                <div className="font-semibold">
                   Founding Batch Spot #{String(reservedQueue).padStart(4, '0')} Reserved
                 </div>
-                <div className="text-[11px] text-[#A3A39E]">
+                <div className={`text-[11px] ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
                   We&apos;ll notify <strong>{email.trim()}</strong> first when{' '}
                   {HARDWARE_LINEUP.find((h) => h.code === selectedProduct)?.name} opens for private
                   studio orders.
@@ -260,7 +355,12 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-2.5 border-t border-white/10 pt-3.5">
+          <form
+            onSubmit={handleSubmit}
+            className={`space-y-2.5 border-t pt-3.5 ${
+              isDay ? 'border-slate-900/10' : 'border-white/10'
+            }`}
+          >
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="email"
@@ -268,20 +368,30 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email for Founding Batch early access..."
-                className="flex-1 rounded-xl border border-white/15 bg-[#0B0C0E] px-3.5 py-3 text-xs text-[#F3F1EC] placeholder-[#6E6E68] focus:border-emerald-400 focus:outline-none"
+                className={`flex-1 rounded-full border px-4 py-3 text-xs focus:border-emerald-500 focus:outline-none ${
+                  isDay
+                    ? 'border-slate-900/18 bg-white text-[#0F172A] placeholder-slate-500'
+                    : 'border-white/15 bg-[#0E141E] text-[#F5F5F7] placeholder-[#94A3B8]'
+                }`}
               />
               <button
                 type="submit"
                 disabled={submitting}
-                className="btn-aurora inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-xs font-semibold disabled:opacity-50"
+                className="btn-aurora inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-5 py-3 text-xs font-semibold disabled:opacity-50"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 {submitting ? 'Reserving...' : 'Join Hardware Waitlist'}
               </button>
             </div>
-            {error && <p className="text-xs font-medium text-rose-300">{error}</p>}
-            <p className="flex items-center gap-1.5 text-[10.5px] text-[#8E8E88]">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+            {error && (
+              <p className={`text-xs font-medium ${isDay ? 'text-rose-700' : 'text-rose-300'}`}>
+                {error}
+              </p>
+            )}
+            <p className={`flex items-center gap-1.5 text-[10.5px] ${isDay ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+              <ShieldCheck
+                className={`h-3.5 w-3.5 shrink-0 ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}
+              />
               Zero spam — one private invite when Batch 01 acoustic units are ready. Until then, use
               your best sealed in-ear buds.
             </p>
