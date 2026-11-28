@@ -36,6 +36,8 @@ export interface ExplodedChapter {
   seekSec: number;
   anchorX: number;
   anchorY: number;
+  dayAnchorX: number;
+  dayAnchorY: number;
   elbowY: number;
   align: 'left' | 'right';
   accent: 'emerald' | 'cyan';
@@ -62,8 +64,10 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     rangeStartSec: 0.0,
     rangeEndSec: 2.0,
     seekSec: 0.9,
-    anchorX: 175,
-    anchorY: 335,
+    anchorX: 167,
+    anchorY: 332,
+    dayAnchorX: 163,
+    dayAnchorY: 336,
     elbowY: 152,
     align: 'right',
     accent: 'emerald',
@@ -85,8 +89,10 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     rangeStartSec: 2.0,
     rangeEndSec: 4.0,
     seekSec: 3.0,
-    anchorX: 653,
-    anchorY: 338,
+    anchorX: 652,
+    anchorY: 339,
+    dayAnchorX: 696,
+    dayAnchorY: 337,
     elbowY: 152,
     align: 'left',
     accent: 'cyan',
@@ -108,8 +114,10 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     rangeStartSec: 4.0,
     rangeEndSec: 6.0,
     seekSec: 5.0,
-    anchorX: 515,
-    anchorY: 315,
+    anchorX: 500,
+    anchorY: 339,
+    dayAnchorX: 541,
+    dayAnchorY: 338,
     elbowY: 152,
     align: 'right',
     accent: 'emerald',
@@ -133,6 +141,8 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     seekSec: 7.0,
     anchorX: 799,
     anchorY: 337,
+    dayAnchorX: 834,
+    dayAnchorY: 340,
     elbowY: 152,
     align: 'left',
     accent: 'emerald',
@@ -154,8 +164,10 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     rangeStartSec: 8.0,
     rangeEndSec: 10.0,
     seekSec: 9.0,
-    anchorX: 346,
-    anchorY: 338,
+    anchorX: 341,
+    anchorY: 336,
+    dayAnchorX: 356,
+    dayAnchorY: 337,
     elbowY: 152,
     align: 'right',
     accent: 'cyan',
@@ -177,8 +189,10 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     rangeStartSec: 10.0,
     rangeEndSec: 12.0,
     seekSec: 11.65,
-    anchorX: 460,
-    anchorY: 336,
+    anchorX: 406,
+    anchorY: 321,
+    dayAnchorX: 431,
+    dayAnchorY: 339,
     elbowY: 152,
     align: 'right',
     accent: 'emerald',
@@ -497,11 +511,13 @@ export function ExplodedEarbudsStage({
   }, [normScrubSec]);
 
   // True 45-degree geometric CAD elbow inside 1200x675 coordinate space
-  const dy = Math.max(40, chapter.anchorY - chapter.elbowY);
+  const activeAnchorX = isDay ? chapter.dayAnchorX : chapter.anchorX;
+  const activeAnchorY = isDay ? chapter.dayAnchorY : chapter.anchorY;
+  const dy = Math.max(40, activeAnchorY - chapter.elbowY);
   const elbowX =
     chapter.align === 'right'
-      ? Math.min(960, chapter.anchorX + dy)
-      : Math.max(240, chapter.anchorX - dy);
+      ? Math.min(960, activeAnchorX + dy)
+      : Math.max(240, activeAnchorX - dy);
   const hudEndX =
     chapter.align === 'right' ? Math.min(1060, elbowX + 110) : Math.max(140, elbowX - 110);
   const emeraldStroke = isDay ? '#047857' : '#34D399';
@@ -567,17 +583,17 @@ export function ExplodedEarbudsStage({
             {showLeader && (
               <>
                 <circle
-                  cx={chapter.anchorX}
-                  cy={chapter.anchorY}
+                  cx={activeAnchorX}
+                  cy={activeAnchorY}
                   r="14"
                   fill="none"
                   stroke={strokeColor}
                   strokeWidth="2.5"
                   strokeOpacity="0.88"
                 />
-                <circle cx={chapter.anchorX} cy={chapter.anchorY} r="5" fill={strokeColor} />
+                <circle cx={activeAnchorX} cy={activeAnchorY} r="5" fill={strokeColor} />
                 <polyline
-                  points={`${chapter.anchorX},${chapter.anchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
+                  points={`${activeAnchorX},${activeAnchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
                   fill="none"
                   stroke={strokeColor}
                   strokeWidth="2.2"
@@ -679,11 +695,13 @@ export function ExplodedEarbudsStage({
             {normScrubSec < 10.4 &&
               EXPLODED_CHAPTERS.slice(0, 5).map((item) => {
                 const isActive = item.index === activeIdx;
+                const itemAnchorX = isDay ? item.dayAnchorX : item.anchorX;
+                const itemAnchorY = isDay ? item.dayAnchorY : item.anchorY;
                 return (
                   <g key={item.id}>
                     <circle
-                      cx={item.anchorX}
-                      cy={item.anchorY}
+                      cx={itemAnchorX}
+                      cy={itemAnchorY}
                       r={isActive ? 17 : 9}
                       fill="none"
                       stroke={item.accent === 'cyan' ? cyanStroke : emeraldStroke}
@@ -692,8 +710,8 @@ export function ExplodedEarbudsStage({
                       strokeDasharray={isActive ? 'none' : '3 3'}
                     />
                     <circle
-                      cx={item.anchorX}
-                      cy={item.anchorY}
+                      cx={itemAnchorX}
+                      cy={itemAnchorY}
                       r={isActive ? 5.5 : 3.2}
                       fill={item.accent === 'cyan' ? cyanDot : emeraldDot}
                       fillOpacity={isActive ? 1 : (isDay ? 0.75 : 0.6)}
@@ -705,7 +723,7 @@ export function ExplodedEarbudsStage({
             {showLeader && (
               <g filter={isDay ? undefined : 'url(#nfmLaserGlow)'}>
                 <polyline
-                  points={`${chapter.anchorX},${chapter.anchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
+                  points={`${activeAnchorX},${activeAnchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
                   fill="none"
                   stroke={strokeColor}
                   strokeWidth={isDay ? '2.5' : '2.2'}
