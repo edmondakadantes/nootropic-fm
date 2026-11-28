@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -11,6 +11,8 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
+
+const ExplodedEarbudsStage = lazy(() => import('./ExplodedEarbudsStage'));
 
 export type SoundSystemProductCode =
   | 'earbuds_01_usb_c'
@@ -66,6 +68,23 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reservedQueue, setReservedQueue] = useState<number | null>(null);
+  const [themeMode, setThemeMode] = useState<'night' | 'daylight'>(() =>
+    typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'daylight'
+      ? 'daylight'
+      : 'night'
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return undefined;
+    const sync = () => {
+      setThemeMode(
+        document.documentElement.getAttribute('data-theme') === 'daylight' ? 'daylight' : 'night'
+      );
+    };
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -155,6 +174,17 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
             </p>
           </div>
         </div>
+
+        {/* Lazy-Loaded 3D Exploded Hardware Preview */}
+        <Suspense
+          fallback={
+            <div className="rounded-2xl border border-white/10 bg-[#0B0C0E] p-4 text-center font-mono-tech text-[11px] text-[#A3A39E]">
+              Loading 3D Hardware Assembly Stage...
+            </div>
+          }
+        >
+          <ExplodedEarbudsStage compact themeMode={themeMode} />
+        </Suspense>
 
         {/* Hardware Lineup */}
         <div className="space-y-2.5">

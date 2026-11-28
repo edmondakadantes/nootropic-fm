@@ -29,6 +29,7 @@ import type { ResolvedThemeMode } from '../lib/circadianTheme';
 import type { TargetState, UserProfile } from '../../shared/types';
 import { NeuralFingerprintSigil } from './NeuralFingerprintPass';
 import type { SoundSystemProductCode } from './SoundSystemsModal';
+import { ExplodedEarbudsStage } from './ExplodedEarbudsStage';
 
 interface FlagshipShowcaseViewProps {
   profile: UserProfile | null;
@@ -665,6 +666,13 @@ export function FlagshipShowcaseView({
                 >
                   <span>Reserve Earbuds Pro ($249)</span>
                 </button>
+                <a
+                  href="#earbuds-3d"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-[#34D399] transition hover:bg-emerald-500/20"
+                >
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span>Watch 3D Assembly</span>
+                </a>
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 pt-2 sm:grid-cols-3">
@@ -946,6 +954,14 @@ export function FlagshipShowcaseView({
             </div>
           </div>
         </section>
+
+        {/* SECTION 1B: FULL-WIDTH FUTURISTIC 3D EXPLODED-TO-ASSEMBLED EARBUDS PRO STAGE */}
+        <ExplodedEarbudsStage
+          themeMode={themeMode}
+          onReserveEarbudsPro={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
+          studioUrl={studioRootUrl}
+          onEnterStudio={(e) => handleStudioNavigate(e)}
+        />
 
         {/* SECTION 2: 30-SECOND INTERACTIVE IN-EAR SOUND PROOF */}
         <section id="demo" className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 space-y-5">

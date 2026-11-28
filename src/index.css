@@ -924,6 +924,34 @@ html[data-theme='daylight'] select option {
   color: #0F172A !important;
 }
 
+/* Pitch-Obsidian 3D Exploded Hardware Theater — High-Contrast Invariant Across Night & Daylight */
+.exploded-cinema-viewport {
+  background-color: #05080C !important;
+  color: #F8FAFC !important;
+}
+
+.exploded-cinema-viewport .exploded-hud-card {
+  background-color: rgba(8, 13, 19, 0.94) !important;
+  border-color: rgba(52, 211, 153, 0.38) !important;
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.72) !important;
+}
+
+.exploded-cinema-viewport .ehud-title {
+  color: #F8FAFC !important;
+}
+
+.exploded-cinema-viewport .ehud-body {
+  color: #CBD5E1 !important;
+}
+
+.exploded-cinema-viewport .ehud-accent {
+  color: #6EE7B7 !important;
+}
+
+.exploded-cinema-viewport .ehud-cyan {
+  color: #7DD3FC !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise,
   .animate-step,

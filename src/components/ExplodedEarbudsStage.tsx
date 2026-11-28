@@ -1,0 +1,986 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  ArrowRight,
+  Check,
+  Cpu,
+  Flame,
+  Headphones,
+  Layers,
+  Pause,
+  Play,
+  Radio,
+  ShieldCheck,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Waves,
+  X,
+} from 'lucide-react';
+import type { ResolvedThemeMode } from '../lib/circadianTheme';
+
+export interface ExplodedChapter {
+  index: number;
+  id: string;
+  shortLabel: string;
+  pillSubtitle: string;
+  partTag: string;
+  svgLabel: string;
+  svgSubline: string;
+  wowHeadline: string;
+  innerWorkExplanation: string;
+  exclusiveProofPill: string;
+  rangeStartSec: number;
+  rangeEndSec: number;
+  seekSec: number;
+  anchorX: number;
+  anchorY: number;
+  elbowY: number;
+  align: 'left' | 'right';
+  accent: 'emerald' | 'cyan';
+  isLock?: boolean;
+}
+
+const DEFAULT_DURATION_SEC = 12.0;
+
+export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
+  {
+    index: 0,
+    id: 'magnetic-architecture',
+    shortLabel: '01 · Architecture',
+    pillSubtitle: 'Orbital Shell',
+    partTag: '01 / 06 · ORBITAL PHASE-RING CHASSIS',
+    svgLabel: 'ORBITAL PHASE-RING + SAPPHIRE CORE',
+    svgSubline: 'Six layers engineered to close the body-to-sound loop',
+    wowHeadline: 'Six futuristic layers. One magnetic lock.',
+    innerWorkExplanation:
+      'The CNC Orbital Phase-Ring separates into its internal modules: thermal micro-probe, optical concha array, dual-driver core, wireless silicon, and zero-leak seal. While app.nootropic.fm works today in open-loop mode on sealed headphones, these six layers are designed to close the body-to-sound loop.',
+    exclusiveProofPill: 'Engineered as one closed-loop instrument',
+    rangeStartSec: 0.0,
+    rangeEndSec: 2.0,
+    seekSec: 0.9,
+    anchorX: 175,
+    anchorY: 335,
+    elbowY: 152,
+    align: 'right',
+    accent: 'emerald',
+  },
+  {
+    index: 1,
+    id: 'thermal-sensor',
+    shortLabel: '02 · Thermal Sense',
+    pillSubtitle: 'Thermal Sense',
+    partTag: '02 / 06 · IN-EAR THERMAL MICRO-PROBE',
+    svgLabel: 'IN-EAR THERMAL MICRO-SENSOR',
+    svgSubline: 'Tracks local ear-canal temp trends to steer session pacing',
+    wowHeadline: 'It feels the shift before you do.',
+    innerWorkExplanation:
+      'A micro-probe seated in the ear canal tracks subtle local thermal trends that reflect when your system is winding up or settling down. Built so app.nootropic.fm adapts modulation pacing automatically in real time — no taps, no mid-work menus.',
+    exclusiveProofPill: 'Thermal telemetry input · Earbuds Pro design',
+    rangeStartSec: 2.0,
+    rangeEndSec: 4.0,
+    seekSec: 3.0,
+    anchorX: 653,
+    anchorY: 338,
+    elbowY: 152,
+    align: 'left',
+    accent: 'cyan',
+  },
+  {
+    index: 2,
+    id: 'ppg-hrv-array',
+    shortLabel: '03 · Heartbeat Loop',
+    pillSubtitle: 'Optical HRV',
+    partTag: '03 / 06 · CONCHA OPTICAL PPG + 3-AXIS IMU',
+    svgLabel: 'CONCHA OPTICAL PPG HRV ARRAY',
+    svgSubline: 'Streams live RMSSD pulse timing for 0.10 Hz sound breathing',
+    wowHeadline: 'Sound that breathes with your heartbeat.',
+    innerWorkExplanation:
+      'Multi-wavelength optical emitters inside the concha measure pulse-to-pulse timing (RMSSD) over clean signal windows compensated for head and jaw motion. Engineered so soundscapes swell and settle smoothly near 0.10 Hz while calm and focus stay aligned.',
+    exclusiveProofPill: 'Live pulse-pace telemetry · Exclusive to Earbuds Pro',
+    rangeStartSec: 4.0,
+    rangeEndSec: 6.0,
+    seekSec: 5.0,
+    anchorX: 515,
+    anchorY: 315,
+    elbowY: 152,
+    align: 'right',
+    accent: 'emerald',
+  },
+  {
+    index: 3,
+    id: 'neural-core',
+    shortLabel: '04 · 6×40 Hz Core',
+    pillSubtitle: 'Dual Drivers',
+    partTag: '04 / 06 · BALANCED ARMATURE + 10 MM BERYLLIUM DD',
+    svgLabel: 'DUAL-DRIVER 6×40 HZ ACOUSTIC CORE',
+    svgSubline: '190–4,500 Hz LR4 armature + isolated <190 Hz Beryllium sub-bass',
+    wowHeadline: 'Deep tunnel focus without caffeine jitters.',
+    innerWorkExplanation:
+      'Knowles/Sonion balanced armatures carry subtle 6×40 Hz modulated soundscapes while a dedicated 10 mm Beryllium dynamic driver handles warm sub-bass on its own crossover path. Clean acoustic separation keeps deep-work sessions crisp without bass bloat.',
+    exclusiveProofPill: 'Isolated 190–4,500 Hz modulated path',
+    rangeStartSec: 6.0,
+    rangeEndSec: 8.0,
+    seekSec: 7.0,
+    anchorX: 799,
+    anchorY: 337,
+    elbowY: 152,
+    align: 'left',
+    accent: 'emerald',
+  },
+  {
+    index: 4,
+    id: 'lossless-silicon',
+    shortLabel: '05 · 48 kHz Silicon',
+    pillSubtitle: '48 kHz Silicon',
+    partTag: '05 / 06 · 24-BIT / 48 KHZ PCM + LC3 / APTX LOSSLESS',
+    svgLabel: '24-BIT / 48 KHZ WIRELESS SILICON',
+    svgSubline: 'Built to preserve delicate −20 to −26 dBc micro-envelopes',
+    wowHeadline: 'Micro-detail standard Bluetooth leaves behind.',
+    innerWorkExplanation:
+      'Rhythmic phase envelopes sit 20 to 26 dB beneath the carrier (−20 to −26 dBc) — detail standard lossy codecs compress aggressively. Pairing low-latency LE Audio LC3 with an aptX Lossless 24-bit/48 kHz PCM stage keeps subtle textures clean.',
+    exclusiveProofPill: '24-bit / 48 kHz reference architecture',
+    rangeStartSec: 8.0,
+    rangeEndSec: 10.0,
+    seekSec: 9.0,
+    anchorX: 346,
+    anchorY: 338,
+    elbowY: 152,
+    align: 'right',
+    accent: 'cyan',
+  },
+  {
+    index: 5,
+    id: 'cortex-seal-lock',
+    shortLabel: '06 · Seal + Full Lock',
+    pillSubtitle: 'Magnetic Lock',
+    partTag: '06 / 06 · DICHOTIC SEAL → FULL MAGNETIC LOCK',
+    svgLabel: 'SEPARATE L/R DICHOTIC SEAL → COMPLETE UNIT',
+    svgSubline: 'Clean L/R ear-canal separation locking all 6 modules together',
+    wowHeadline: 'Seal in. Snap shut. 100% closed loop.',
+    innerWorkExplanation:
+      'A passive acoustic seal keeps left and right channels completely distinct for crisp dichotic listening and a floating 3D soundfield. United magnetically, all six modules complete the wearable architecture built for NootropicFM closed-loop sessions.',
+    exclusiveProofPill: 'Built for NootropicFM closed-loop sessions',
+    rangeStartSec: 10.0,
+    rangeEndSec: 12.0,
+    seekSec: 11.65,
+    anchorX: 460,
+    anchorY: 336,
+    elbowY: 152,
+    align: 'right',
+    accent: 'emerald',
+    isLock: true,
+  },
+];
+
+const CHAPTER_ICONS = [Layers, Flame, Activity, Waves, Cpu, Headphones] as const;
+
+const COMPARISON_TIERS = [
+  {
+    id: 'generic',
+    label: 'Generic Apps + Standard Earbuds',
+    badge: 'OPEN LOOP · NO TELEMETRY',
+    headline: 'Fixed playlists. Zero ear feedback.',
+    points: [
+      'No ear-canal thermal or concha pulse sensing',
+      'Lossy Bluetooth codecs + V-curve EQ smear subtle modulation',
+      'Plays the exact same static audio in every cognitive state',
+    ],
+    highlight: false,
+  },
+  {
+    id: 'browser',
+    label: 'app.nootropic.fm · Browser Mode',
+    badge: 'CALIBRATED OPEN-LOOP (LIVE TODAY)',
+    headline: 'Works today on your sealed headphones.',
+    points: [
+      'True 48 kHz 3-band LR4 crossover & 6×40 Hz modulation engine',
+      'Adapts via check-in, 20-trial PVT & post-session deltas',
+      'Upgradeable anytime — no live in-ear biometric loop yet',
+    ],
+    highlight: false,
+  },
+  {
+    id: 'closed-loop',
+    label: 'app.nootropic.fm + Earbuds Pro',
+    badge: 'CLOSED-LOOP ARCHITECTURE',
+    headline: 'Your body steers the sound, live.',
+    points: [
+      'Designed for live ear-canal thermal + concha RMSSD pulse input',
+      'Hybrid BA + 10 mm Beryllium path keeps modulation crystal clear',
+      'Unlocks NootropicFM adaptive closed-loop readiness sessions',
+    ],
+    highlight: true,
+  },
+] as const;
+
+interface ExplodedEarbudsStageProps {
+  themeMode: ResolvedThemeMode;
+  compact?: boolean;
+  onReserveEarbudsPro?: () => void;
+  studioUrl?: string;
+  onEnterStudio?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+}
+
+export function ExplodedEarbudsStage({
+  themeMode,
+  compact = false,
+  onReserveEarbudsPro,
+  studioUrl,
+  onEnterStudio,
+}: ExplodedEarbudsStageProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const chimeCtxRef = useRef<AudioContext | null>(null);
+
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [scrubSec, setScrubSec] = useState(0.9);
+  const [durationSec, setDurationSec] = useState(DEFAULT_DURATION_SEC);
+  const [audioChimeEnabled, setAudioChimeEnabled] = useState(false);
+
+  const isDay = themeMode === 'daylight';
+  const chapter = EXPLODED_CHAPTERS[activeIdx] ?? EXPLODED_CHAPTERS[0];
+  const ActiveIcon = CHAPTER_ICONS[chapter.index] ?? Layers;
+
+  useEffect(() => {
+    return () => {
+      try {
+        void chimeCtxRef.current?.close()?.catch(() => {});
+      } catch {
+        // ignore close failure
+      }
+    };
+  }, []);
+
+  const ensureRunningChimeContext = useCallback(async (): Promise<AudioContext | null> => {
+    if (typeof window === 'undefined') return null;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      if (!chimeCtxRef.current || chimeCtxRef.current.state === 'closed') {
+        chimeCtxRef.current = new Ctx();
+      }
+      const ctx = chimeCtxRef.current;
+      if (ctx.state !== 'running') {
+        await ctx.resume();
+      }
+      return ctx.state === 'running' ? ctx : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const playPrecisionChime = useCallback(
+    async (chapIndex: number, isLockSnap = false) => {
+      if (!audioChimeEnabled) return;
+      const ctx = await ensureRunningChimeContext();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const baseFreq = isLockSnap ? 528 : 396 + chapIndex * 44;
+        const osc = ctx.createOscillator();
+        const sub = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        sub.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.12, now + 0.14);
+        sub.frequency.setValueAtTime(baseFreq * 0.5, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.055, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+        osc.connect(gain);
+        sub.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        sub.start(now);
+        osc.stop(now + 0.26);
+        sub.stop(now + 0.26);
+      } catch {
+        // ignore WebAudio schedule issue
+      }
+    },
+    [audioChimeEnabled, ensureRunningChimeContext]
+  );
+
+  // Sync play/pause & timeline smoothly ONLY when video is playing
+  const syncTimelineFromVideo = useCallback((vid: HTMLVideoElement) => {
+    const dur =
+      Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : DEFAULT_DURATION_SEC;
+    setDurationSec((prev) => (Math.abs(prev - dur) > 0.05 ? dur : prev));
+    const t = Math.min(dur, Math.max(0, vid.currentTime % dur));
+    const quantized = Math.round(t * 20) / 20;
+    setScrubSec((prev) => (Math.abs(prev - quantized) >= 0.04 ? quantized : prev));
+    const scale = dur / DEFAULT_DURATION_SEC;
+    const normT = Math.min(DEFAULT_DURATION_SEC - 0.001, quantized / scale);
+    const match = EXPLODED_CHAPTERS.findIndex(
+      (c) => normT >= c.rangeStartSec && normT < c.rangeEndSec
+    );
+    if (match !== -1) {
+      setActiveIdx((prev) => (prev === match ? prev : match));
+    }
+  }, []);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !isPlaying) return undefined;
+
+    let rafId = 0;
+    const tick = () => {
+      const currentVid = videoRef.current;
+      if (currentVid && !currentVid.paused) {
+        syncTimelineFromVideo(currentVid);
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isPlaying, compact, syncTimelineFromVideo]);
+
+  const handleSelectChapter = (idx: number) => {
+    const target = EXPLODED_CHAPTERS[idx];
+    if (!target) return;
+    const vid = videoRef.current;
+    const dur =
+      vid && Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : durationSec;
+    const scaledSeek = Math.min(dur - 0.05, Math.max(0, (target.seekSec / DEFAULT_DURATION_SEC) * dur));
+    setActiveIdx(idx);
+    setScrubSec(Math.round(scaledSeek * 20) / 20);
+    if (vid) {
+      try {
+        vid.pause();
+        vid.currentTime = scaledSeek;
+      } catch {
+        // ignore seek before metadata
+      }
+    }
+    setIsPlaying(false);
+    void playPrecisionChime(idx, Boolean(target.isLock));
+  };
+
+  const handleScrubChange = (valSec: number) => {
+    const clamped = Math.max(0, Math.min(durationSec - 0.05, valSec));
+    setScrubSec(clamped);
+    const normT = Math.min(
+      DEFAULT_DURATION_SEC - 0.001,
+      (clamped / durationSec) * DEFAULT_DURATION_SEC
+    );
+    const match = EXPLODED_CHAPTERS.findIndex(
+      (c) => normT >= c.rangeStartSec && normT < c.rangeEndSec
+    );
+    if (match !== -1) {
+      setActiveIdx(match);
+    }
+    const vid = videoRef.current;
+    if (vid) {
+      try {
+        vid.pause();
+        vid.currentTime = clamped;
+      } catch {
+        // ignore
+      }
+    }
+    setIsPlaying(false);
+  };
+
+  const handleTogglePlay = async () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (!vid.paused) {
+      vid.pause();
+      return;
+    }
+    try {
+      await vid.play();
+    } catch {
+      setIsPlaying(false);
+    }
+  };
+
+  const toggleSoundFx = async () => {
+    if (audioChimeEnabled) {
+      setAudioChimeEnabled(false);
+      try {
+        await chimeCtxRef.current?.suspend();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    const ctx = await ensureRunningChimeContext();
+    if (!ctx) {
+      setAudioChimeEnabled(false);
+      return;
+    }
+    setAudioChimeEnabled(true);
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.05, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } catch {
+      // ignore
+    }
+  };
+
+  const normScrubSec = (scrubSec / durationSec) * DEFAULT_DURATION_SEC;
+  const assemblyPct = useMemo(() => {
+    if (normScrubSec < 10.0) return 0;
+    return Math.min(100, Math.round(((normScrubSec - 10.0) / 1.45) * 100));
+  }, [normScrubSec]);
+
+  // True 45-degree geometric CAD elbow inside 1200x675 coordinate space
+  const dy = Math.max(40, chapter.anchorY - chapter.elbowY);
+  const elbowX =
+    chapter.align === 'right'
+      ? Math.min(960, chapter.anchorX + dy)
+      : Math.max(240, chapter.anchorX - dy);
+  const hudEndX =
+    chapter.align === 'right' ? Math.min(1060, elbowX + 110) : Math.max(140, elbowX - 110);
+  const strokeColor = chapter.accent === 'cyan' ? '#38BDF8' : '#34D399';
+  const showLeader = normScrubSec < 10.6;
+
+  // Compact preview mode inside SoundSystemsModal.tsx
+  if (compact) {
+    return (
+      <div
+        data-testid="exploded-earbuds-compact"
+        className="space-y-3 rounded-2xl border border-emerald-400/35 bg-[#0B0C0E] p-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex min-w-0 items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">3D Exploded Hardware Assembly · Inspection</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleTogglePlay()}
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-[#131518] px-3 py-1.5 text-[11px] font-semibold text-[#F3F1EC] hover:border-white/30"
+          >
+            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            <span>{isPlaying ? 'Pause 3D' : 'Play 3D'}</span>
+          </button>
+        </div>
+
+        {/* Dedicated 16:9 relative box containing ONLY video + aligned SVG + top HUD */}
+        <div className="exploded-cinema-viewport relative aspect-[16/9] overflow-hidden rounded-xl border border-white/15">
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster="/brand/hardware/earbuds-pro-exploded-3d.png"
+            onLoadedMetadata={(e) => syncTimelineFromVideo(e.currentTarget)}
+            onSeeked={(e) => syncTimelineFromVideo(e.currentTarget)}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            className="h-full w-full object-cover block"
+          >
+            <source src="/brand/hardware/earbuds-pro-3d-assembly.webm" type="video/webm" />
+            <source src="/brand/hardware/earbuds-pro-3d-assembly.mp4" type="video/mp4" />
+          </video>
+
+          <svg
+            viewBox="0 0 1200 675"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            aria-hidden="true"
+          >
+            {showLeader && (
+              <>
+                <circle
+                  cx={chapter.anchorX}
+                  cy={chapter.anchorY}
+                  r="14"
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth="2.5"
+                  strokeOpacity="0.88"
+                />
+                <circle cx={chapter.anchorX} cy={chapter.anchorY} r="5" fill={strokeColor} />
+                <polyline
+                  points={`${chapter.anchorX},${chapter.anchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </>
+            )}
+          </svg>
+
+          <div className="exploded-hud-card pointer-events-none absolute left-2.5 top-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 backdrop-blur-md">
+            <span className="ehud-accent min-w-0 font-mono-tech text-[10px] font-bold uppercase tracking-wider truncate">
+              {chapter.partTag}
+            </span>
+            <span className="ehud-title text-[10.5px] font-semibold">
+              {chapter.wowHeadline}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {EXPLODED_CHAPTERS.map((item) => {
+            const active = activeIdx === item.index;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectChapter(item.index)}
+                aria-pressed={active}
+                className={`min-h-[36px] rounded-lg border px-2.5 py-1.5 font-mono-tech text-[10.5px] font-semibold transition ${
+                  active
+                    ? 'border-emerald-400/70 bg-[#16231E] text-[#34D399]'
+                    : 'border-white/10 bg-[#121417] text-[#D4D4CE] hover:border-white/25 hover:text-[#F3F1EC]'
+                }`}
+              >
+                {item.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="rounded-xl border border-white/10 bg-[#121417] p-3 text-xs space-y-1.5">
+          <div className="font-semibold text-[#F3F1EC]">{chapter.wowHeadline}</div>
+          <p className="text-[11px] leading-relaxed text-[#D4D4CE]">{chapter.innerWorkExplanation}</p>
+          <p className="text-[10.5px] leading-relaxed text-[#A3A39E]">
+            General wellness audio &amp; hardware for adults 18+. Not intended to diagnose, treat,
+            cure, mitigate, or prevent any disease or condition.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Full-Width Main-Page Flagship Stage (www.nootropic.fm)
+  return (
+    <section
+      id="earbuds-3d"
+      data-testid="exploded-earbuds-stage"
+      className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 lg:p-10 space-y-6"
+    >
+      {/* Header */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-3xl space-y-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+            <Cpu className="h-3.5 w-3.5 shrink-0" />
+            <span>NootropicFM Earbuds Pro · $249 · Closed-Loop Hardware Architecture</span>
+          </div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-4xl lg:leading-[1.08]">
+            Hardware from the Future.{' '}
+            <span className="text-aurora">Tuned to Your Mind, Live.</span>
+          </h2>
+          <p className="text-sm leading-relaxed text-[#D4D4CE] sm:text-base">
+            Six precision layers unite into one cordless{' '}
+            <strong className="text-[#F3F1EC]">Orbital Phase-Ring</strong>. Click any floating piece
+            below or scrub the magnetic assembly to see how each internal sensor supports your mind —
+            and why <strong className="text-[#F3F1EC]">closed-loop bio-acoustic steering</strong>{' '}
+            depends on <code className="font-mono-tech text-[#34D399]">NootropicFM Earbuds Pro</code>.
+          </p>
+        </div>
+
+        {/* Play / Sound Controls */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleTogglePlay()}
+            data-testid="exploded-play-toggle"
+            className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+          >
+            {isPlaying ? <Pause className="h-3.5 w-3.5 shrink-0" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
+            <span>{isPlaying ? 'Pause Assembly' : 'Play 3D Assembly'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void toggleSoundFx()}
+            aria-pressed={audioChimeEnabled}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+              audioChimeEnabled
+                ? 'border-emerald-400/60 bg-emerald-500/15 text-[#34D399]'
+                : 'border-white/15 bg-[#131518] text-[#D4D4CE] hover:border-white/30 hover:text-[#F3F1EC]'
+            }`}
+            title="Enable gentle WebAudio harmonic clicks when selecting hardware layers"
+          >
+            {audioChimeEnabled ? (
+              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>{audioChimeEnabled ? 'Chime On' : 'Chime Muted'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive Pitch-Obsidian 3D Theater + Dedicated Inspector Deck */}
+      <div className="overflow-hidden rounded-3xl border border-white/15 bg-[#0B0C0E] shadow-2xl">
+        {/* Strict 16:9 Positioning Wrapper so SVG 1200x675 aligns 1:1 with video frames */}
+        <div className="exploded-cinema-viewport relative aspect-[16/9]">
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster="/brand/hardware/earbuds-pro-exploded-3d.png"
+            onLoadedMetadata={(e) => syncTimelineFromVideo(e.currentTarget)}
+            onSeeked={(e) => syncTimelineFromVideo(e.currentTarget)}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            className="h-full w-full object-cover block"
+            aria-label="3D Exploded-to-Assembled animation of NootropicFM Earbuds Pro components uniting magnetically"
+          >
+            <source src="/brand/hardware/earbuds-pro-3d-assembly.webm" type="video/webm" />
+            <source src="/brand/hardware/earbuds-pro-3d-assembly.mp4" type="video/mp4" />
+          </video>
+
+          {/* 60fps Non-Interactive CAD Leader-Line & Reticle Overlay aligned strictly to 16:9 box */}
+          <svg
+            viewBox="0 0 1200 675"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            aria-hidden="true"
+          >
+            <defs>
+              <filter id="nfmLaserGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            {normScrubSec < 10.4 &&
+              EXPLODED_CHAPTERS.slice(0, 5).map((item) => {
+                const isActive = item.index === activeIdx;
+                return (
+                  <g key={item.id}>
+                    <circle
+                      cx={item.anchorX}
+                      cy={item.anchorY}
+                      r={isActive ? 17 : 9}
+                      fill="none"
+                      stroke={item.accent === 'cyan' ? '#38BDF8' : '#34D399'}
+                      strokeOpacity={isActive ? 0.92 : 0.35}
+                      strokeWidth={isActive ? 2.2 : 1.3}
+                      strokeDasharray={isActive ? 'none' : '3 3'}
+                    />
+                    <circle
+                      cx={item.anchorX}
+                      cy={item.anchorY}
+                      r={isActive ? 5.5 : 3.2}
+                      fill={item.accent === 'cyan' ? '#7DD3FC' : '#6EE7B7'}
+                      fillOpacity={isActive ? 1 : 0.6}
+                    />
+                  </g>
+                );
+              })}
+
+            {showLeader && (
+              <g filter="url(#nfmLaserGlow)">
+                <polyline
+                  points={`${chapter.anchorX},${chapter.anchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
+                  fill="none"
+                  stroke={strokeColor}
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx={hudEndX} cy={chapter.elbowY} r="4.5" fill={strokeColor} />
+              </g>
+            )}
+          </svg>
+
+          {/* Top Floating HUD Telemetry Readout inside Pitch-Obsidian Safe Zone */}
+          <div className="pointer-events-none absolute inset-x-3 top-2 sm:inset-x-5 sm:top-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="exploded-hud-card inline-flex max-w-full items-center gap-2.5 rounded-xl border px-3 py-1.5 backdrop-blur-md">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  chapter.accent === 'cyan' ? 'bg-sky-400' : 'bg-emerald-400'
+                }`}
+              />
+              <div className="min-w-0">
+                <div
+                  className={`${
+                    chapter.accent === 'cyan' ? 'ehud-cyan' : 'ehud-accent'
+                  } font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] truncate`}
+                >
+                  {chapter.svgLabel}
+                </div>
+                <div className="ehud-body hidden sm:block text-[11px] font-medium truncate">
+                  {chapter.svgSubline}
+                </div>
+              </div>
+            </div>
+
+            <div className="exploded-hud-card hidden md:inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 font-mono-tech text-[10px] font-semibold backdrop-blur-md">
+              <span className="ehud-title">
+                {assemblyPct === 100
+                  ? 'MAGNETIC LOCK · 100%'
+                  : `EXPLODED TELEMETRY · ${scrubSec.toFixed(1)}s`}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Dedicated Scrubber Bar OUTSIDE 16:9 SVG Box (0 pointer collision, synced percentage) */}
+        <div className="exploded-cinema-viewport border-t border-white/10 px-4 py-3 sm:px-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-[11px] font-mono-tech">
+              <span className="ehud-accent font-bold uppercase tracking-wider">0% Exploded</span>
+              <span className="ehud-body">↔</span>
+              <span className="ehud-title font-bold uppercase tracking-wider">
+                100% United ({assemblyPct}%)
+              </span>
+            </div>
+
+            <input
+              type="range"
+              min={0}
+              max={Number((durationSec - 0.05).toFixed(2))}
+              step={0.05}
+              value={Math.min(scrubSec, durationSec - 0.05)}
+              onChange={(e) => handleScrubChange(Number(e.target.value))}
+              aria-label="3D Assembly Progress"
+              className="min-h-[28px] w-full sm:max-w-md cursor-pointer accent-emerald-400"
+            />
+          </div>
+        </div>
+
+        {/* Dedicated Theme-Aware Part Inspector Deck */}
+        <div
+          className={`border-t p-4 sm:p-6 space-y-5 ${
+            isDay
+              ? 'border-slate-200 bg-white text-[#0F172A]'
+              : 'border-white/10 bg-[#101216] text-[#F3F1EC]'
+          }`}
+        >
+          {/* 6 Interactive Part Pills (>= 44px touch targets) */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {EXPLODED_CHAPTERS.map((item) => {
+              const active = activeIdx === item.index;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-testid={`exploded-part-pill-${item.index}`}
+                  onClick={() => handleSelectChapter(item.index)}
+                  aria-pressed={active}
+                  className={`min-h-[48px] rounded-xl border px-3 py-2 text-left transition ${
+                    active
+                      ? isDay
+                        ? 'border-emerald-700/60 bg-[#E6F7F0] text-[#065F46] shadow-sm ring-1 ring-emerald-700/20'
+                        : 'border-emerald-400/70 bg-[#16231E] text-[#F3F1EC]'
+                      : isDay
+                        ? 'border-slate-200 bg-[#F8FAFC] text-[#1E293B] hover:border-slate-300'
+                        : 'border-white/10 bg-[#14161A] text-[#D4D4CE] hover:border-white/25'
+                  }`}
+                >
+                  <div
+                    className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                      active
+                        ? isDay
+                          ? 'text-[#065F46]'
+                          : 'text-[#34D399]'
+                        : isDay
+                          ? 'text-[#334155]'
+                          : 'text-[#34D399]'
+                    }`}
+                  >
+                    {item.shortLabel}
+                  </div>
+                  <div
+                    className={`mt-0.5 text-[11px] font-semibold line-clamp-1 ${
+                      isDay ? 'text-[#0F172A]' : active ? 'text-[#F3F1EC]' : 'text-[#D4D4CE]'
+                    }`}
+                  >
+                    {item.pillSubtitle}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Component WOW Effect Explanation Card */}
+          <div
+            data-testid="exploded-active-callout"
+            className="rounded-2xl border border-white/12 bg-[#0B0C0E] p-4 sm:p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+          >
+            <div className="space-y-2 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                  <ActiveIcon className="h-3 w-3 shrink-0" />
+                  <span>{chapter.partTag}</span>
+                </span>
+                <span className="rounded-md border border-white/12 bg-[#131518] px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#D4D4CE]">
+                  {chapter.exclusiveProofPill}
+                </span>
+              </div>
+
+              <h3 className="font-display text-xl font-bold tracking-tight text-[#F3F1EC] sm:text-2xl">
+                {chapter.wowHeadline}
+              </h3>
+
+              <p className="text-xs leading-relaxed text-[#D4D4CE] sm:text-sm">
+                {chapter.innerWorkExplanation}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {onReserveEarbudsPro && (
+                <button
+                  type="button"
+                  onClick={onReserveEarbudsPro}
+                  className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>Reserve Earbuds Pro ($249)</span>
+                </button>
+              )}
+              {studioUrl && (
+                <a
+                  href={studioUrl}
+                  onClick={onEnterStudio}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-4 py-2.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                >
+                  <span>Test Studio Free Today</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                </a>
+              )}
+            </div>
+          </div>
+
+          {/* 3-Column Exclusive Loop Comparison Bar */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
+                WHY GENERIC APPS + CONSUMER BUDS STAY OPEN-LOOP
+              </div>
+              <span className={`text-[11px] ${isDay ? 'text-[#334155]' : 'text-[#A3A39E]'}`}>
+                Open-loop browser calibration works today · Full biometric closed-loop requires Earbuds Pro
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {COMPARISON_TIERS.map((tier) => (
+                <div
+                  key={tier.id}
+                  className={`rounded-2xl border p-4 space-y-2.5 ${
+                    tier.highlight
+                      ? isDay
+                        ? 'border-emerald-700/55 bg-[#E6F7F0] shadow-sm ring-1 ring-emerald-700/20'
+                        : 'border-emerald-400/60 bg-[#121D19]'
+                      : isDay
+                        ? 'border-slate-200 bg-[#F8FAFC]'
+                        : 'border-white/10 bg-[#0B0C0E]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span
+                      className={`font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                        isDay
+                          ? tier.highlight
+                            ? 'text-[#065F46]'
+                            : 'text-[#334155]'
+                          : 'text-[#34D399]'
+                      }`}
+                    >
+                      {tier.badge}
+                    </span>
+                    {tier.highlight ? (
+                      <Radio
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                        }`}
+                      />
+                    ) : tier.id === 'generic' ? (
+                      <X
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isDay ? 'text-[#475569]' : 'text-[#A3A39E]'
+                        }`}
+                      />
+                    ) : null}
+                  </div>
+                  <div
+                    className={`font-display text-sm font-bold ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F3F1EC]'
+                    }`}
+                  >
+                    {tier.label}
+                  </div>
+                  <div
+                    className={`text-xs font-semibold ${
+                      isDay ? 'text-[#1E293B]' : 'text-[#D4D4CE]'
+                    }`}
+                  >
+                    {tier.headline}
+                  </div>
+                  <ul
+                    className={`space-y-1.5 text-[11px] leading-relaxed ${
+                      isDay ? 'text-[#334155]' : 'text-[#A3A39E]'
+                    }`}
+                  >
+                    {tier.points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-1.5">
+                        <Check
+                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                            tier.highlight
+                              ? isDay
+                                ? 'text-[#065F46]'
+                                : 'text-[#34D399]'
+                              : isDay
+                                ? 'text-[#475569]'
+                                : 'text-[#8E8E88]'
+                          }`}
+                        />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <p
+            className={`flex items-start gap-2 text-[11px] leading-relaxed ${
+              isDay ? 'text-[#334155]' : 'text-[#A3A39E]'
+            }`}
+          >
+            <ShieldCheck
+              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+              }`}
+            />
+            <span>
+              General cognitive wellness audio &amp; adaptive acoustic hardware for adults 18+. Not a
+              medical device and not intended to diagnose, treat, cure, mitigate, or prevent any
+              disease or condition.
+            </span>
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default ExplodedEarbudsStage;

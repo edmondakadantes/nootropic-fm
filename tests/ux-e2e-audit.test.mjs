@@ -171,6 +171,11 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     '.css': 'text/css; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
     '.woff2': 'font/woff2',
     '.webmanifest': 'application/manifest+json',
   };
@@ -647,7 +652,29 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       filePath = path.join(distDir, 'index.html');
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': mimeMap[ext] || 'application/octet-stream', Connection: 'close' });
+    const contentType = mimeMap[ext] || 'application/octet-stream';
+    const stat = fs.statSync(filePath);
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && (ext === '.mp4' || ext === '.webm')) {
+      const parts = String(rangeHeader).replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10) || 0;
+      const end = parts[1] ? Math.min(parseInt(parts[1], 10), stat.size - 1) : stat.size - 1;
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(end - start + 1),
+        'Content-Type': contentType,
+        Connection: 'close',
+      });
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': String(stat.size),
+      'Accept-Ranges': 'bytes',
+      Connection: 'close',
+    });
     fs.createReadStream(filePath).pipe(res);
   });
 
@@ -902,6 +929,18 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       'Showcase Alanya update'
     );
     assert.equal(await evalJs(`/monique/i.test(document.body.innerText)`), false);
+    // Verify Full-Width 3D Exploded-to-Assembled Stage + Interactive Part Switching (375px + 1280px)
+    await waitUntil(`Boolean(document.querySelector('[data-testid="exploded-earbuds-stage"] video source[src$=".mp4"]'))`, 5000, 'Exploded 3D stage mounted');
+    await evalJs(`document.querySelector('[data-testid="exploded-part-pill-1"]')?.click()`);
+    await waitUntil(`Boolean(document.querySelector('[data-testid="exploded-active-callout"]')?.innerText.includes('It feels the shift before you do.'))`, 3000, '3D Thermal part callout activated');
+    await assertNoOverflowAndClippedHeader('Showcase 3D Thermal 375px', 375);
+    await assertContrastWcag('Showcase 3D Thermal 375px');
+
+    await evalJs(`document.querySelector('[data-testid="exploded-part-pill-2"]')?.click()`);
+    await waitUntil(`Boolean(document.querySelector('[data-testid="exploded-active-callout"]')?.innerText.includes('Sound that breathes with your heartbeat.'))`, 3000, '3D Heartbeat part callout activated');
+    await evalJs(`document.querySelector('[data-testid="exploded-part-pill-5"]')?.click()`);
+    await waitUntil(`Boolean(document.querySelector('[data-testid="exploded-active-callout"]')?.innerText.includes('Seal in. Snap shut. 100% closed loop.'))`, 3000, '3D Lock part callout activated');
+
     await assertNoOverflowAndClippedHeader('Showcase 375px', 375);
     await assertContrastWcag('Showcase 375px');
 
@@ -915,6 +954,8 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       await new Promise((r) => setTimeout(r, 120));
       await assertNoOverflowAndClippedHeader(`Showcase ${bp}px`, bp);
     }
+    await evalJs(`document.querySelector('[data-testid="exploded-part-pill-1"]')?.click()`);
+    await assertContrastWcag('Showcase 3D Thermal 1280px');
 
     await sendCdp('Emulation.setDeviceMetricsOverride', {
       width: 375,
@@ -1382,6 +1423,11 @@ test('Headless Edge E2E: PlayerView suspended-AudioContext autoplay recovery + d
     '.css': 'text/css; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
     '.woff2': 'font/woff2',
     '.webmanifest': 'application/manifest+json',
   };
@@ -1497,7 +1543,29 @@ test('Headless Edge E2E: PlayerView suspended-AudioContext autoplay recovery + d
       filePath = path.join(distDir, 'index.html');
     }
     const ext = path.extname(filePath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': mimeMap[ext] || 'application/octet-stream', Connection: 'close' });
+    const contentType = mimeMap[ext] || 'application/octet-stream';
+    const stat = fs.statSync(filePath);
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && (ext === '.mp4' || ext === '.webm')) {
+      const parts = String(rangeHeader).replace(/bytes=/, '').split('-');
+      const start = parseInt(parts[0], 10) || 0;
+      const end = parts[1] ? Math.min(parseInt(parts[1], 10), stat.size - 1) : stat.size - 1;
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': String(end - start + 1),
+        'Content-Type': contentType,
+        Connection: 'close',
+      });
+      fs.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': String(stat.size),
+      'Accept-Ranges': 'bytes',
+      Connection: 'close',
+    });
     fs.createReadStream(filePath).pipe(res);
   });
 
