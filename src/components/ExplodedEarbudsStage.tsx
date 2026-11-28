@@ -217,6 +217,7 @@ const COMPARISON_TIERS = [
 interface ExplodedEarbudsStageProps {
   themeMode: ResolvedThemeMode;
   compact?: boolean;
+  heroEmbedded?: boolean;
   onReserveEarbudsPro?: () => void;
   studioUrl?: string;
   onEnterStudio?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
@@ -225,6 +226,7 @@ interface ExplodedEarbudsStageProps {
 export function ExplodedEarbudsStage({
   themeMode,
   compact = false,
+  heroEmbedded = false,
   onReserveEarbudsPro,
   studioUrl,
   onEnterStudio,
@@ -566,68 +568,9 @@ export function ExplodedEarbudsStage({
     );
   }
 
-  // Full-Width Main-Page Flagship Stage (www.nootropic.fm)
-  return (
-    <section
-      id="earbuds-3d"
-      data-testid="exploded-earbuds-stage"
-      className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 lg:p-10 space-y-6"
-    >
-      {/* Header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-3xl space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
-            <Cpu className="h-3.5 w-3.5 shrink-0" />
-            <span>NootropicFM Earbuds Pro · $249 · Closed-Loop Hardware Architecture</span>
-          </div>
-          <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-4xl lg:leading-[1.08]">
-            Hardware from the Future.{' '}
-            <span className="text-aurora">Tuned to Your Mind, Live.</span>
-          </h2>
-          <p className="text-sm leading-relaxed text-[#D4D4CE] sm:text-base">
-            Six precision layers unite into one cordless{' '}
-            <strong className="text-[#F3F1EC]">Orbital Phase-Ring</strong>. Click any floating piece
-            below or scrub the magnetic assembly to see how each internal sensor supports your mind —
-            and why <strong className="text-[#F3F1EC]">closed-loop bio-acoustic steering</strong>{' '}
-            depends on <code className="font-mono-tech text-[#34D399]">NootropicFM Earbuds Pro</code>.
-          </p>
-        </div>
-
-        {/* Play / Sound Controls */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleTogglePlay()}
-            data-testid="exploded-play-toggle"
-            className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
-          >
-            {isPlaying ? <Pause className="h-3.5 w-3.5 shrink-0" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
-            <span>{isPlaying ? 'Pause Assembly' : 'Play 3D Assembly'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void toggleSoundFx()}
-            aria-pressed={audioChimeEnabled}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
-              audioChimeEnabled
-                ? 'border-emerald-400/60 bg-emerald-500/15 text-[#34D399]'
-                : 'border-white/15 bg-[#131518] text-[#D4D4CE] hover:border-white/30 hover:text-[#F3F1EC]'
-            }`}
-            title="Enable gentle WebAudio harmonic clicks when selecting hardware layers"
-          >
-            {audioChimeEnabled ? (
-              <Volume2 className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span>{audioChimeEnabled ? 'Chime On' : 'Chime Muted'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Interactive Pitch-Obsidian 3D Theater + Dedicated Inspector Deck */}
-      <div className="overflow-hidden rounded-3xl border border-white/15 bg-[#0B0C0E] shadow-2xl">
+  // Full-Width Main-Page Stage (heroEmbedded inside Section 1 or standalone section)
+  const theaterBlock = (
+    <div className="overflow-hidden rounded-2xl sm:rounded-3xl border border-white/15 bg-[#0B0C0E] shadow-2xl">
         {/* Strict 16:9 Positioning Wrapper so SVG 1200x675 aligns 1:1 with video frames */}
         <div className="exploded-cinema-viewport relative aspect-[16/9]">
           <video
@@ -740,8 +683,8 @@ export function ExplodedEarbudsStage({
 
         {/* Dedicated Scrubber Bar OUTSIDE 16:9 SVG Box (0 pointer collision, synced percentage) */}
         <div className="exploded-cinema-viewport border-t border-white/10 px-4 py-3 sm:px-6">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-[11px] font-mono-tech">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
               <span className="ehud-accent font-bold uppercase tracking-wider">0% Exploded</span>
               <span className="ehud-body">↔</span>
               <span className="ehud-title font-bold uppercase tracking-wider">
@@ -749,16 +692,45 @@ export function ExplodedEarbudsStage({
               </span>
             </div>
 
-            <input
-              type="range"
-              min={0}
-              max={Number((durationSec - 0.05).toFixed(2))}
-              step={0.05}
-              value={Math.min(scrubSec, durationSec - 0.05)}
-              onChange={(e) => handleScrubChange(Number(e.target.value))}
-              aria-label="3D Assembly Progress"
-              className="min-h-[28px] w-full sm:max-w-md cursor-pointer accent-emerald-400"
-            />
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2.5">
+              <input
+                type="range"
+                min={0}
+                max={Number((durationSec - 0.05).toFixed(2))}
+                step={0.05}
+                value={Math.min(scrubSec, durationSec - 0.05)}
+                onChange={(e) => handleScrubChange(Number(e.target.value))}
+                aria-label="3D Assembly Progress"
+                className="min-h-[28px] w-full sm:max-w-xs md:max-w-sm cursor-pointer accent-emerald-400"
+              />
+              {heroEmbedded && (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleTogglePlay()}
+                    data-testid="exploded-play-toggle"
+                    className="exploded-hud-card ehud-title inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-90"
+                  >
+                    {isPlaying ? <Pause className="h-3 w-3 shrink-0" /> : <Play className="h-3 w-3 shrink-0" />}
+                    <span>{isPlaying ? 'Pause 3D' : 'Play 3D'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void toggleSoundFx()}
+                    aria-pressed={audioChimeEnabled}
+                    className="exploded-hud-card ehud-title inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-90"
+                    title="Enable gentle WebAudio harmonic clicks when selecting hardware layers"
+                  >
+                    {audioChimeEnabled ? (
+                      <Volume2 className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <VolumeX className="h-3 w-3 shrink-0" />
+                    )}
+                    <span>{audioChimeEnabled ? 'Chime On' : 'Chime'}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -979,6 +951,75 @@ export function ExplodedEarbudsStage({
           </p>
         </div>
       </div>
+  );
+
+  if (heroEmbedded) {
+    return (
+      <div id="earbuds-3d" data-testid="exploded-earbuds-stage" className="scroll-mt-28 space-y-4">
+        {theaterBlock}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      id="earbuds-3d"
+      data-testid="exploded-earbuds-stage"
+      className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 lg:p-10 space-y-6"
+    >
+      {/* Standalone Header */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-3xl space-y-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+            <Cpu className="h-3.5 w-3.5 shrink-0" />
+            <span>NootropicFM Earbuds Pro · $249 · Closed-Loop Hardware Architecture</span>
+          </div>
+          <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-4xl lg:leading-[1.08]">
+            Hardware from the Future.{' '}
+            <span className="text-aurora">Tuned to Your Mind, Live.</span>
+          </h2>
+          <p className="text-sm leading-relaxed text-[#D4D4CE] sm:text-base">
+            Six precision layers unite into one cordless{' '}
+            <strong className="text-[#F3F1EC]">Orbital Phase-Ring</strong>. Click any floating piece
+            below or scrub the magnetic assembly to see how each internal sensor supports your mind —
+            and why <strong className="text-[#F3F1EC]">closed-loop bio-acoustic steering</strong>{' '}
+            depends on <code className="font-mono-tech text-[#34D399]">NootropicFM Earbuds Pro</code>.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleTogglePlay()}
+            data-testid="exploded-play-toggle"
+            className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
+          >
+            {isPlaying ? <Pause className="h-3.5 w-3.5 shrink-0" /> : <Play className="h-3.5 w-3.5 shrink-0" />}
+            <span>{isPlaying ? 'Pause Assembly' : 'Play 3D Assembly'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void toggleSoundFx()}
+            aria-pressed={audioChimeEnabled}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
+              audioChimeEnabled
+                ? 'border-emerald-400/60 bg-emerald-500/15 text-[#34D399]'
+                : 'border-white/15 bg-[#131518] text-[#D4D4CE] hover:border-white/30 hover:text-[#F3F1EC]'
+            }`}
+            title="Enable gentle WebAudio harmonic clicks when selecting hardware layers"
+          >
+            {audioChimeEnabled ? (
+              <Volume2 className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span>{audioChimeEnabled ? 'Chime On' : 'Chime Muted'}</span>
+          </button>
+        </div>
+      </div>
+
+      {theaterBlock}
     </section>
   );
 }

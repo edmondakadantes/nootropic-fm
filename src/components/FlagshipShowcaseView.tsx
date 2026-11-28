@@ -200,7 +200,7 @@ export function FlagshipShowcaseView({
   onOpenPrivacyModal,
   onEnterStudio,
 }: FlagshipShowcaseViewProps) {
-  const [heroView, setHeroView] = useState<'photo' | 'xray'>('photo');
+  const [heroView, setHeroView] = useState<'3d' | 'photo' | 'xray'>('3d');
   const [demoMode, setDemoMode] = useState<ShowcaseDemoMode>('signature_6x40');
   const [demoPlaying, setDemoPlaying] = useState(false);
   const [demoSecLeft, setDemoSecLeft] = useState(30);
@@ -624,129 +624,109 @@ export function FlagshipShowcaseView({
         </nav>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-12 px-4 py-8 sm:space-y-16 sm:px-6 sm:py-12">
-        {/* SECTION 1: HERO & ORBITAL PHASE-RING STAGE */}
-        <section className="glass-stage animate-rise rounded-3xl p-5 sm:p-8 lg:p-10">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-            {/* Hero Copy */}
-            <div className="space-y-5 lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
-                <Headphones className="h-3.5 w-3.5 shrink-0" />
-                Adaptive Neural-Acoustic AI · Precision In-Ear Hardware
-              </div>
-
-              <h1 className="font-display text-3xl font-bold tracking-tight text-[#F3F1EC] sm:text-4xl lg:text-[42px] lg:leading-[1.08]">
-                The AI That Learns How Sound{' '}
-                <span className="text-aurora">Tunes the Human Mind.</span>
-              </h1>
-
-              <p className="text-sm leading-relaxed text-[#D4D4CE] sm:text-base">
-                How the human brain responds to sound remains largely uncharted territory.{' '}
-                <strong className="text-[#F3F1EC]">nootropic.fm</strong> (<code className="font-mono-tech text-[#34D399]">app.nootropic.fm</code>)
-                is a self-learning AI that maps <strong className="text-[#F3F1EC]">how you feel right now</strong> to{' '}
-                <strong className="text-[#F3F1EC]">where you want to arrive</strong>, tests peer-reviewed acoustic studies on your nervous system, learns from your reaction, and pairs with{' '}
-                <strong className="text-[#F3F1EC]">Orbital Phase-Ring Earbuds</strong> built to preserve subtle{' '}
-                <span className="font-mono-tech font-semibold text-[#F3F1EC]">-20 dBc</span> neural waves.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <a
-                  href={studioRootUrl}
-                  onClick={(e) => handleStudioNavigate(e)}
-                  className="btn-aurora inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold"
-                >
-                  <Zap className="h-4 w-4 shrink-0" />
-                  <span>Launch Audio Studio</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-[#131518] px-4 py-3 text-sm font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1B1E24]"
-                >
-                  <span>Reserve Earbuds Pro ($249)</span>
-                </button>
-                <a
-                  href="#earbuds-3d"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-[#34D399] transition hover:bg-emerald-500/20"
-                >
-                  <Sparkles className="h-4 w-4 shrink-0" />
-                  <span>Watch 3D Assembly</span>
-                </a>
-              </div>
-
-              <div className="grid grid-cols-1 gap-2.5 pt-2 sm:grid-cols-3">
-                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    Cordless LC3 + HRV
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Zero Wires · Live In-Ear PPG
-                  </div>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    6×40 Hz Signature
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Phase-Locked 120.000 BPM Engine
-                  </div>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    25% Blind Sham
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Verified via 20-Trial PVT &amp; HRV
-                  </div>
-                </div>
-              </div>
+      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-10 px-3 py-2.5 sm:space-y-14 sm:px-6 sm:py-5">
+        {/* SECTION 1: UNIFIED ABOVE-THE-FOLD 3D EXPLODED ASSEMBLY HERO */}
+        <section className="glass-stage animate-rise rounded-3xl p-3.5 sm:p-6 lg:p-8 space-y-2.5 sm:space-y-4">
+          {/* Row 1: Eyebrow + 3-Way Hardware Inspection Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono-tech text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#34D399] sm:text-[10px] sm:px-3 sm:py-1">
+              <Headphones className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+              <span className="truncate">ORBITAL PHASE-RING WIRELESS · NEURAL-ACOUSTIC AI</span>
             </div>
 
-            {/* Interactive Flagship Hardware Stage (Photo vs Acoustic CAD X-Ray) */}
-            <div className="space-y-3 lg:col-span-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
-                    ORBITAL PHASE-RING WIRELESS · IN-EAR HRV
-                  </div>
-                  <div className="text-xs font-semibold text-[#F3F1EC]">
-                    100% Cordless CNC Torus + Sapphire Wave Core &amp; Optical PPG
-                  </div>
-                </div>
+            <div
+              role="group"
+              aria-label="Earbuds Pro Inspection Mode"
+              className="inline-flex flex-wrap rounded-lg border border-white/15 bg-[#131518] p-0.5 text-[10.5px] font-semibold sm:text-[11px]"
+            >
+              <button
+                type="button"
+                onClick={() => setHeroView('3d')}
+                aria-pressed={heroView === '3d'}
+                className={`rounded-md px-2 py-1 sm:px-2.5 ${
+                  heroView === '3d'
+                    ? 'bg-[#22252A] text-[#F3F1EC]'
+                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
+                }`}
+              >
+                3D Assembly
+              </button>
+              <button
+                type="button"
+                onClick={() => setHeroView('photo')}
+                aria-pressed={heroView === 'photo'}
+                className={`rounded-md px-2 py-1 sm:px-2.5 ${
+                  heroView === 'photo'
+                    ? 'bg-[#22252A] text-[#F3F1EC]'
+                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
+                }`}
+              >
+                Studio Photo
+              </button>
+              <button
+                type="button"
+                onClick={() => setHeroView('xray')}
+                aria-pressed={heroView === 'xray'}
+                className={`rounded-md px-2 py-1 sm:px-2.5 ${
+                  heroView === 'xray'
+                    ? 'bg-[#22252A] text-[#F3F1EC]'
+                    : 'text-[#8E8E88] hover:text-[#F3F1EC]'
+                }`}
+              >
+                Acoustic CAD X-Ray
+              </button>
+            </div>
+          </div>
 
-                <div
-                  role="group"
-                  aria-label="Earbuds Pro Inspection Mode"
-                  className="inline-flex rounded-lg border border-white/15 bg-[#131518] p-0.5 text-[11px] font-semibold"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setHeroView('photo')}
-                    aria-pressed={heroView === 'photo'}
-                    className={`rounded-md px-2.5 py-1 ${
-                      heroView === 'photo'
-                        ? 'bg-[#22252A] text-[#F3F1EC]'
-                        : 'text-[#8E8E88] hover:text-[#F3F1EC]'
-                    }`}
-                  >
-                    Studio Photo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHeroView('xray')}
-                    aria-pressed={heroView === 'xray'}
-                    className={`rounded-md px-2.5 py-1 ${
-                      heroView === 'xray'
-                        ? 'bg-[#22252A] text-[#F3F1EC]'
-                        : 'text-[#8E8E88] hover:text-[#F3F1EC]'
-                    }`}
-                  >
-                    Acoustic CAD X-Ray
-                  </button>
-                </div>
-              </div>
+          {/* Row 2: Compact Above-the-Fold Value Proposition + Direct CTAs */}
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-3xl space-y-1">
+              <h1 className="font-display text-[22px] leading-[1.12] font-bold tracking-tight text-[#F3F1EC] sm:text-3xl lg:text-[38px] lg:leading-[1.08]">
+                The AI That Tunes Your Mind —{' '}
+                <span className="text-aurora">Hardware from the Future.</span>
+              </h1>
+              <p className="text-[11.5px] leading-snug text-[#D4D4CE] sm:text-sm sm:leading-relaxed">
+                Test free 48 kHz acoustic sessions today in{' '}
+                <strong className="text-[#F3F1EC]">nootropic.fm</strong> (
+                <code className="font-mono-tech text-[#34D399]">app.nootropic.fm</code>) — or
+                unlock 100% closed-loop thermal &amp; heartbeat steering with{' '}
+                <strong className="text-[#F3F1EC]">Earbuds Pro</strong>.
+              </p>
+            </div>
 
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <a
+                href={studioRootUrl}
+                onClick={(e) => handleStudioNavigate(e)}
+                className="btn-aurora inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold sm:px-4 sm:py-2.5 sm:text-sm"
+              >
+                <Zap className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                <span>Launch Audio Studio</span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+              </a>
+              <button
+                type="button"
+                onClick={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
+                className="inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1B1E24] sm:px-4 sm:py-2.5 sm:text-sm"
+              >
+                <span>
+                  Reserve <span className="hidden sm:inline">Earbuds Pro </span>($249)
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Row 3: Immediate Full-Width 3D Assembly / Studio Photo / CAD X-Ray */}
+          {heroView === '3d' ? (
+            <ExplodedEarbudsStage
+              heroEmbedded
+              themeMode={themeMode}
+              onReserveEarbudsPro={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
+              studioUrl={studioRootUrl}
+              onEnterStudio={(e) => handleStudioNavigate(e)}
+            />
+          ) : (
+            <div className="space-y-4">
               <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#0B0C0E]">
                 {heroView === 'photo' ? (
                   <div className="relative">
@@ -951,17 +931,36 @@ export function FlagshipShowcaseView({
                   </div>
                 )}
               </div>
-            </div>
-          </div>
-        </section>
 
-        {/* SECTION 1B: FULL-WIDTH FUTURISTIC 3D EXPLODED-TO-ASSEMBLED EARBUDS PRO STAGE */}
-        <ExplodedEarbudsStage
-          themeMode={themeMode}
-          onReserveEarbudsPro={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
-          studioUrl={studioRootUrl}
-          onEnterStudio={(e) => handleStudioNavigate(e)}
-        />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
+                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                    Cordless LC3 + HRV
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
+                    Zero Wires · Live In-Ear PPG
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
+                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                    6×40 Hz Signature
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
+                    Phase-Locked 120.000 BPM Engine
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
+                  <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
+                    25% Blind Sham
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#A3A39E]">
+                    Verified via 20-Trial PVT &amp; HRV
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
 
         {/* SECTION 2: 30-SECOND INTERACTIVE IN-EAR SOUND PROOF */}
         <section id="demo" className="glass-stage scroll-mt-28 rounded-3xl p-5 sm:p-8 space-y-5">

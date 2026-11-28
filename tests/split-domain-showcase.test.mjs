@@ -289,6 +289,10 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
     '.css': 'text/css; charset=utf-8',
     '.svg': 'image/svg+xml',
     '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.webp': 'image/webp',
+    '.mp4': 'video/mp4',
+    '.webm': 'video/webm',
     '.woff2': 'font/woff2',
     '.webmanifest': 'application/manifest+json',
   };
@@ -519,14 +523,19 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
       'FlagshipShowcaseView mount'
     );
 
-    // Wait for all 4 hardware images on page (hero + 3 cards) to finish decoding
+    // Wait for hardware product cards below + 3D video Hero above the fold
     await waitUntil(
       `(() => {
         const imgs = Array.from(document.querySelectorAll('img'));
-        return imgs.length >= 4 && imgs.every((img) => img.complete && img.naturalWidth > 100);
+        return imgs.length >= 3 && imgs.every((img) => img.complete && img.naturalWidth > 100);
       })()`,
       8000,
       'hardware product PNGs loaded'
+    );
+    await waitUntil(
+      `Boolean(document.querySelector('[data-testid="exploded-earbuds-stage"] video'))`,
+      5000,
+      'Above-the-fold 3D Exploded video stage'
     );
 
     // Audit Night Mode contrast
@@ -540,7 +549,13 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
     assert.equal(await evalJs(`document.documentElement.dataset.theme`), 'daylight');
     await assertShowcaseClean('Showcase Daylight', true);
 
-    // Toggle Acoustic CAD X-Ray mode
+    // Toggle Studio Photo & Acoustic CAD X-Ray modes cleanly, then restore 3D Assembly
+    await evalJs(`Array.from(document.querySelectorAll('button')).find((b) => b.innerText.includes('Studio Photo'))?.click()`);
+    await waitUntil(
+      `Boolean(document.querySelector('img[src="/brand/hardware/earbuds-pro-hrv.png"]'))`,
+      4000,
+      'Hero Studio Photo rendered'
+    );
     await evalJs(`Array.from(document.querySelectorAll('button')).find((b) => b.innerText.includes('Acoustic CAD X-Ray')).click()`);
     await waitUntil(
       `Boolean(document.querySelector('svg[aria-label*="Acoustic CAD X-Ray"]'))`,
@@ -548,6 +563,12 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
       'Acoustic CAD X-Ray SVG'
     );
     await assertShowcaseClean('Showcase Daylight CAD X-Ray', true);
+    await evalJs(`Array.from(document.querySelectorAll('button')).find((b) => b.innerText.includes('3D Assembly'))?.click()`);
+    await waitUntil(
+      `Boolean(document.querySelector('[data-testid="exploded-earbuds-stage"] video'))`,
+      4000,
+      'Restored 3D Assembly Hero view'
+    );
 
     // Verify all primary Studio CTAs point directly to full onboarding (no launch/target skip query)
     const studioLinks = await evalJs(`Array.from(document.querySelectorAll('a'))

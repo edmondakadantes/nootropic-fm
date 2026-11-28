@@ -929,8 +929,14 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       'Showcase Alanya update'
     );
     assert.equal(await evalJs(`/monique/i.test(document.body.innerText)`), false);
-    // Verify Full-Width 3D Exploded-to-Assembled Stage + Interactive Part Switching (375px + 1280px)
+    // Verify Above-the-Fold 3D Exploded-to-Assembled Stage at scrollY=0 (375px + 768px + 1280px)
     await waitUntil(`Boolean(document.querySelector('[data-testid="exploded-earbuds-stage"] video source[src$=".mp4"]'))`, 5000, 'Exploded 3D stage mounted');
+    const hero3dRect375 = await evalJs(`(() => {
+      window.scrollTo(0, 0);
+      const r = document.querySelector('[data-testid="exploded-earbuds-stage"] video')?.getBoundingClientRect();
+      return { top: r ? Math.round(r.top) : 9999, vh: window.innerHeight };
+    })()`);
+    assert.ok(hero3dRect375.top < hero3dRect375.vh * 0.62, `3D Exploded Hero must appear above the fold on 375px without scrolling (top=${hero3dRect375.top}, vh=${hero3dRect375.vh})`);
     await evalJs(`document.querySelector('[data-testid="exploded-part-pill-1"]')?.click()`);
     await waitUntil(`Boolean(document.querySelector('[data-testid="exploded-active-callout"]')?.innerText.includes('It feels the shift before you do.'))`, 3000, '3D Thermal part callout activated');
     await assertNoOverflowAndClippedHeader('Showcase 3D Thermal 375px', 375);
@@ -947,12 +953,20 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     for (const bp of [640, 768, 1024, 1280]) {
       await sendCdp('Emulation.setDeviceMetricsOverride', {
         width: bp,
-        height: 844,
+        height: 900,
         deviceScaleFactor: 1,
         mobile: false,
       });
       await new Promise((r) => setTimeout(r, 120));
       await assertNoOverflowAndClippedHeader(`Showcase ${bp}px`, bp);
+      if (bp === 768 || bp === 1280) {
+        const heroRect = await evalJs(`(() => {
+          window.scrollTo(0, 0);
+          const r = document.querySelector('[data-testid="exploded-earbuds-stage"] video')?.getBoundingClientRect();
+          return { top: r ? Math.round(r.top) : 9999, vh: window.innerHeight };
+        })()`);
+        assert.ok(heroRect.top < heroRect.vh * 0.62, `3D Exploded Hero must appear above the fold at ${bp}px (top=${heroRect.top}, vh=${heroRect.vh})`);
+      }
     }
     await evalJs(`document.querySelector('[data-testid="exploded-part-pill-1"]')?.click()`);
     await assertContrastWcag('Showcase 3D Thermal 1280px');
