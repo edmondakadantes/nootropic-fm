@@ -39,6 +39,10 @@ export interface ExplodedChapter {
   anchorY: number;
   dayAnchorX: number;
   dayAnchorY: number;
+  assembledAnchorX?: number;
+  assembledAnchorY?: number;
+  dayAssembledAnchorX?: number;
+  dayAssembledAnchorY?: number;
   elbowY: number;
   align: 'left' | 'right';
   accent: 'emerald' | 'cyan';
@@ -190,10 +194,14 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
     rangeStartSec: 10.0,
     rangeEndSec: 12.0,
     seekSec: 11.65,
-    anchorX: 406,
-    anchorY: 321,
-    dayAnchorX: 431,
-    dayAnchorY: 339,
+    anchorX: 1033,
+    anchorY: 334,
+    dayAnchorX: 1061,
+    dayAnchorY: 337,
+    assembledAnchorX: 406,
+    assembledAnchorY: 321,
+    dayAssembledAnchorX: 431,
+    dayAssembledAnchorY: 339,
     elbowY: 148,
     align: 'right',
     accent: 'emerald',
@@ -260,6 +268,7 @@ export function ExplodedEarbudsStage({
   onEnterStudio,
 }: ExplodedEarbudsStageProps) {
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
+  const cinemaViewportRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const chimeCtxRef = useRef<AudioContext | null>(null);
 
@@ -282,7 +291,10 @@ export function ExplodedEarbudsStage({
   const scrollTargetSecRef = useRef(0.9);
   const scrollCurrentSecRef = useRef(0.9);
   const scrollRafRef = useRef(0);
+  const scrollLastTsRef = useRef(0);
   const initialMetadataSeekDoneRef = useRef(false);
+  const pendingSeekSecRef = useRef<number | null>(null);
+  const themeResumeRef = useRef<{ time: number; playing: boolean } | null>(null);
 
   scrubSecRef.current = scrubSec;
   durationSecRef.current = durationSec;
@@ -300,27 +312,11 @@ export function ExplodedEarbudsStage({
   useEffect(() => {
     if (prevIsDayRef.current === isDay) return;
     prevIsDayRef.current = isDay;
-    const v = videoRef.current;
-    if (!v) return;
-    const savedTime =
-      Number.isFinite(v.currentTime) && v.currentTime > 0 ? v.currentTime : scrubSecRef.current;
-    const shouldResume = !v.paused || isPlayingRef.current;
-    const restore = () => {
-      const targetTime = isPlayingRef.current ? savedTime : scrubSecRef.current;
-      try {
-        v.currentTime = targetTime;
-      } catch {
-        // Ignore seek before metadata ready
-      }
-      if (shouldResume && isPlayingRef.current) {
-        v.play().catch(() => {});
-      } else {
-        v.pause();
-      }
+    pendingSeekSecRef.current = null;
+    themeResumeRef.current = {
+      time: scrubSecRef.current,
+      playing: isPlayingRef.current,
     };
-    v.addEventListener('loadedmetadata', restore, { once: true });
-    v.load();
-    return () => v.removeEventListener('loadedmetadata', restore);
   }, [isDay]);
 
   const posterSrc = isDay
@@ -422,6 +418,34 @@ export function ExplodedEarbudsStage({
       const dur =
         Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : DEFAULT_DURATION_SEC;
       setDurationSec((prev) => (Math.abs(prev - dur) > 0.05 ? dur : prev));
+      if (themeResumeRef.current) {
+        const resume = themeResumeRef.current;
+        themeResumeRef.current = null;
+        const clamped = Math.min(dur - 0.04, Math.max(0, resume.time));
+        try {
+          vid.currentTime = clamped;
+        } catch {
+          // ignore
+        }
+        if (resume.playing) {
+          vid.play().catch(() => {});
+        } else {
+          vid.pause();
+        }
+        initialMetadataSeekDoneRef.current = true;
+        return;
+      }
+      if (pendingSeekSecRef.current !== null && vid.paused) {
+        const queued = Math.min(dur - 0.04, Math.max(0, pendingSeekSecRef.current));
+        pendingSeekSecRef.current = null;
+        try {
+          vid.currentTime = queued;
+        } catch {
+          // ignore
+        }
+        initialMetadataSeekDoneRef.current = true;
+        return;
+      }
       if (!initialMetadataSeekDoneRef.current && !manualOverrideRef.current.active && vid.paused) {
         initialMetadataSeekDoneRef.current = true;
         const desiredSec =
@@ -472,50 +496,92 @@ export function ExplodedEarbudsStage({
     return () => window.cancelAnimationFrame(rafId);
   }, [isPlaying, compact, syncTimelineFromVideo]);
 
+  const seekVideoSafely = useCallback((vid: HTMLVideoElement, targetSec: number, force = false) => {
+    const dur =
+      Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : durationSecRef.current;
+    const clamped = Math.max(0, Math.min(dur - 0.04, targetSec));
+    if (vid.readyState < 1) {
+      pendingSeekSecRef.current = clamped;
+      return;
+    }
+    if (vid.seeking && !force) {
+      pendingSeekSecRef.current = clamped;
+      return;
+    }
+    pendingSeekSecRef.current = null;
+    if (Math.abs(vid.currentTime - clamped) > 0.015) {
+      try {
+        vid.currentTime = clamped;
+      } catch {
+        pendingSeekSecRef.current = clamped;
+      }
+    }
+  }, []);
+
+  const handleVideoSeeked = useCallback(
+    (vid: HTMLVideoElement) => {
+      if (isPlayingRef.current) {
+        syncTimelineFromVideo(vid);
+        return;
+      }
+      const queued = pendingSeekSecRef.current;
+      if (queued !== null && Math.abs(vid.currentTime - queued) > 0.025) {
+        pendingSeekSecRef.current = null;
+        try {
+          vid.currentTime = queued;
+        } catch {
+          // ignore
+        }
+      }
+    },
+    [syncTimelineFromVideo]
+  );
+
   // 60fps Scroll-Linked Damped 3D Scrubbing (disabled on compact, playing, manual override, or reduced-motion)
   useEffect(() => {
     if (compact || prefersReducedMotion || typeof window === 'undefined') return undefined;
 
-    const tickDampedScrub = () => {
+    const tickDampedScrub = (now: number) => {
       scrollRafRef.current = 0;
       const vid = videoRef.current;
-      if (!vid || isPlayingRef.current || manualOverrideRef.current.active) return;
+      if (!vid || isPlayingRef.current || manualOverrideRef.current.active) {
+        scrollLastTsRef.current = 0;
+        return;
+      }
+
+      const prevTs = scrollLastTsRef.current || now;
+      scrollLastTsRef.current = now;
+      const dtSec = Math.min(0.1, Math.max(0.008, (now - prevTs) / 1000));
+      const alpha = 1 - Math.exp(-14 * dtSec);
 
       const dur = durationSecRef.current;
       const target = scrollTargetSecRef.current;
       const current = scrollCurrentSecRef.current;
       const diff = target - current;
 
-      if (Math.abs(diff) < 0.008) {
+      if (Math.abs(diff) < 0.015) {
         scrollCurrentSecRef.current = target;
-        if (vid.paused && vid.readyState >= 1 && Math.abs(vid.currentTime - target) > 0.02) {
-          try {
-            vid.currentTime = target;
-          } catch {
-            // ignore
-          }
+        scrollLastTsRef.current = 0;
+        if (vid.paused) {
+          seekVideoSafely(vid, target);
         }
         applyTimeToState(target, dur);
         return;
       }
 
-      const next = current + diff * 0.16;
+      const next = current + diff * alpha;
       scrollCurrentSecRef.current = next;
-      if (vid.paused && vid.readyState >= 1 && Math.abs(vid.currentTime - next) > 0.018) {
-        try {
-          vid.currentTime = next;
-        } catch {
-          // ignore
-        }
+      if (vid.paused) {
+        seekVideoSafely(vid, next);
       }
       applyTimeToState(next, dur);
       scrollRafRef.current = window.requestAnimationFrame(tickDampedScrub);
     };
 
     const handleScroll = () => {
-      const el = stageContainerRef.current;
+      const vp = cinemaViewportRef.current ?? stageContainerRef.current;
       const vid = videoRef.current;
-      if (!el || !vid) return;
+      if (!vp || !vid) return;
 
       // Never fight active Play 3D playback
       if (isPlayingRef.current) return;
@@ -528,13 +594,14 @@ export function ExplodedEarbudsStage({
         manualOverrideRef.current.active = false;
       }
 
-      const rect = el.getBoundingClientRect();
+      const rect = vp.getBoundingClientRect();
       const vh = window.innerHeight || 900;
-      // Map stage travel from its initial resting position down through viewport
-      // When scrollY === 0 (top <= vh*0.55), keep at 0.9s exploded showcase start;
-      // As user scrolls past the theater, smoothly scrub 0.9s -> 11.65s assembled.
-      const totalTravel = Math.max(240, rect.height * 0.85);
-      const scrolledInto = Math.max(0, Math.min(totalTravel, vh * 0.36 - rect.top));
+      // Map the actual 16:9 video viewport travel so 0.9s -> 11.65s assembly completes
+      // while the earbuds remain clearly visible in the upper/center viewport.
+      const startTop = vh * 0.34;
+      const endTop = -rect.height * 0.32;
+      const totalTravel = Math.max(220, startTop - endTop);
+      const scrolledInto = Math.max(0, Math.min(totalTravel, startTop - rect.top));
       const progress = scrolledInto / totalTravel;
       const dur = durationSecRef.current;
       const startSec = (0.9 / DEFAULT_DURATION_SEC) * dur;
@@ -554,7 +621,7 @@ export function ExplodedEarbudsStage({
         scrollRafRef.current = 0;
       }
     };
-  }, [compact, prefersReducedMotion, applyTimeToState]);
+  }, [compact, prefersReducedMotion, applyTimeToState, seekVideoSafely]);
 
   const handleSelectChapter = (idx: number) => {
     const target = EXPLODED_CHAPTERS[idx];
@@ -575,12 +642,8 @@ export function ExplodedEarbudsStage({
     setActiveIdx(idx);
     setScrubSec(Math.round(scaledSeek * 20) / 20);
     if (vid) {
-      try {
-        vid.pause();
-        vid.currentTime = scaledSeek;
-      } catch {
-        // ignore seek before metadata
-      }
+      vid.pause();
+      seekVideoSafely(vid, scaledSeek, true);
     }
     setIsPlaying(false);
     void playPrecisionChime(idx, Boolean(target.isLock));
@@ -607,12 +670,8 @@ export function ExplodedEarbudsStage({
     }
     const vid = videoRef.current;
     if (vid) {
-      try {
-        vid.pause();
-        vid.currentTime = clamped;
-      } catch {
-        // ignore
-      }
+      vid.pause();
+      seekVideoSafely(vid, clamped, true);
     }
     setIsPlaying(false);
   };
@@ -670,27 +729,33 @@ export function ExplodedEarbudsStage({
   };
 
   const normScrubSec = (scrubSec / durationSec) * DEFAULT_DURATION_SEC;
+  const isAssembledView = normScrubSec >= 10.15;
   const assemblyPct = useMemo(() => {
     if (normScrubSec < 10.0) return 0;
     return Math.min(100, Math.round(((normScrubSec - 10.0) / 1.45) * 100));
   }, [normScrubSec]);
 
-  // True 45-degree geometric CAD elbow inside 1200x675 coordinate space
-  const activeAnchorX = isDay ? chapter.dayAnchorX : chapter.anchorX;
-  const activeAnchorY = isDay ? chapter.dayAnchorY : chapter.anchorY;
-  const dy = Math.max(40, activeAnchorY - chapter.elbowY);
-  const elbowX =
-    chapter.align === 'right'
-      ? Math.min(960, activeAnchorX + dy)
-      : Math.max(240, activeAnchorX - dy);
-  const hudEndX =
-    chapter.align === 'right' ? Math.min(1060, elbowX + 110) : Math.max(140, elbowX - 110);
+  const activeAnchorX =
+    isAssembledView && chapter.isLock
+      ? isDay
+        ? (chapter.dayAssembledAnchorX ?? chapter.dayAnchorX)
+        : (chapter.assembledAnchorX ?? chapter.anchorX)
+      : isDay
+        ? chapter.dayAnchorX
+        : chapter.anchorX;
+  const activeAnchorY =
+    isAssembledView && chapter.isLock
+      ? isDay
+        ? (chapter.dayAssembledAnchorY ?? chapter.dayAnchorY)
+        : (chapter.assembledAnchorY ?? chapter.anchorY)
+      : isDay
+        ? chapter.dayAnchorY
+        : chapter.anchorY;
   const emeraldStroke = isDay ? '#047857' : '#34D399';
   const cyanStroke = isDay ? '#0369A1' : '#38BDF8';
   const emeraldDot = isDay ? '#047857' : '#6EE7B7';
   const cyanDot = isDay ? '#0369A1' : '#7DD3FC';
   const strokeColor = chapter.accent === 'cyan' ? cyanStroke : emeraldStroke;
-  const showLeader = normScrubSec < 10.6;
 
   // Compact preview mode inside SoundSystemsModal.tsx
   if (compact) {
@@ -733,6 +798,7 @@ export function ExplodedEarbudsStage({
           }`}
         >
           <video
+            key={isDay ? 'day' : 'night'}
             ref={videoRef}
             muted
             loop
@@ -740,15 +806,13 @@ export function ExplodedEarbudsStage({
             preload="metadata"
             poster={posterSrc}
             onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget)}
-            onSeeked={(e) => {
-              if (isPlayingRef.current) syncTimelineFromVideo(e.currentTarget);
-            }}
+            onSeeked={(e) => handleVideoSeeked(e.currentTarget)}
             onPlay={() => setIsPlaying(true)}
             onPause={() => setIsPlaying(false)}
             className="block h-full w-full object-cover"
           >
-            <source src={webmSrc} type="video/webm" />
             <source src={mp4Src} type="video/mp4" />
+            <source src={webmSrc} type="video/webm" />
           </video>
 
           <svg
@@ -756,28 +820,16 @@ export function ExplodedEarbudsStage({
             className="pointer-events-none absolute inset-0 h-full w-full"
             aria-hidden="true"
           >
-            {showLeader && (
-              <>
-                <circle
-                  cx={activeAnchorX}
-                  cy={activeAnchorY}
-                  r="14"
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth="2.5"
-                  strokeOpacity="0.88"
-                />
-                <circle cx={activeAnchorX} cy={activeAnchorY} r="5" fill={strokeColor} />
-                <polyline
-                  points={`${activeAnchorX},${activeAnchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </>
-            )}
+            <circle
+              cx={activeAnchorX}
+              cy={activeAnchorY}
+              r="18"
+              fill="none"
+              stroke={strokeColor}
+              strokeWidth="2.5"
+              strokeOpacity="0.92"
+            />
+            <circle cx={activeAnchorX} cy={activeAnchorY} r="5" fill={strokeColor} />
           </svg>
 
           <div className="exploded-hud-card pointer-events-none absolute left-2.5 top-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border px-3 py-1 backdrop-blur-md">
@@ -844,8 +896,12 @@ export function ExplodedEarbudsStage({
   const theaterBlock = (
     <div ref={stageContainerRef} className="space-y-5">
       {/* Full-Bleed 16:9 Seamless Video Stage (Zero Box-in-Box Borders; 1:1 1200x675 Coordinate Lock) */}
-      <div className="exploded-cinema-viewport relative aspect-[16/9] w-full overflow-hidden rounded-2xl sm:rounded-3xl">
+      <div
+        ref={cinemaViewportRef}
+        className="exploded-cinema-viewport relative aspect-[16/9] w-full overflow-hidden rounded-2xl sm:rounded-3xl"
+      >
         <video
+          key={isDay ? 'day' : 'night'}
           ref={videoRef}
           muted
           loop
@@ -853,36 +909,24 @@ export function ExplodedEarbudsStage({
           preload="auto"
           poster={posterSrc}
           onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget)}
-          onSeeked={(e) => {
-            if (isPlayingRef.current) syncTimelineFromVideo(e.currentTarget);
-          }}
+          onSeeked={(e) => handleVideoSeeked(e.currentTarget)}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
           className="block h-full w-full object-cover"
           aria-label="3D Exploded-to-Assembled animation of NootropicFM Earbuds Pro components uniting magnetically"
         >
-          <source src={webmSrc} type="video/webm" />
           <source src={mp4Src} type="video/mp4" />
+          <source src={webmSrc} type="video/webm" />
         </video>
 
-        {/* 60fps Non-Interactive CAD Leader-Line Overlay aligned 1:1 with 1200x675 video frames */}
+        {/* 60fps Non-Interactive Optical Target Ring Overlay aligned 1:1 with 1200x675 video frames */}
         <svg
           viewBox="0 0 1200 675"
           className="pointer-events-none absolute inset-0 h-full w-full"
           aria-hidden="true"
         >
-          <defs>
-            <filter id="nfmLaserGlow" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="3.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          {normScrubSec < 10.4 &&
-            EXPLODED_CHAPTERS.slice(0, 5).map((item) => {
+          {!isAssembledView &&
+            EXPLODED_CHAPTERS.map((item) => {
               const isActive = item.index === activeIdx;
               const itemAnchorX = isDay ? item.dayAnchorX : item.anchorX;
               const itemAnchorY = isDay ? item.dayAnchorY : item.anchorY;
@@ -891,48 +935,58 @@ export function ExplodedEarbudsStage({
                   <circle
                     cx={itemAnchorX}
                     cy={itemAnchorY}
-                    r={isActive ? 19 : 11}
+                    r={isActive ? 22 : 12}
                     fill="none"
                     stroke={item.accent === 'cyan' ? cyanStroke : emeraldStroke}
-                    strokeOpacity={isActive ? (isDay ? 0.92 : 0.9) : isDay ? 0.35 : 0.28}
+                    strokeOpacity={isActive ? (isDay ? 0.92 : 0.9) : isDay ? 0.28 : 0.24}
                     strokeWidth={isActive ? 2.2 : 1.2}
                     strokeDasharray={isActive ? 'none' : '3 3'}
                   />
                   <circle
                     cx={itemAnchorX}
                     cy={itemAnchorY}
-                    r={isActive ? 4.5 : 2.6}
+                    r={isActive ? 4.5 : 2.4}
                     fill={item.accent === 'cyan' ? cyanDot : emeraldDot}
-                    fillOpacity={isActive ? 1 : 0.55}
+                    fillOpacity={isActive ? 1 : 0.45}
                   />
                 </g>
               );
             })}
-
-          {showLeader && (
-            <g filter={isDay ? undefined : 'url(#nfmLaserGlow)'}>
-              <polyline
-                points={`${activeAnchorX},${activeAnchorY} ${elbowX},${chapter.elbowY} ${hudEndX},${chapter.elbowY}`}
-                fill="none"
-                stroke={strokeColor}
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle cx={hudEndX} cy={chapter.elbowY} r="4" fill={strokeColor} />
-            </g>
+          {isAssembledView && (
+            <circle
+              cx={activeAnchorX}
+              cy={activeAnchorY}
+              r={24}
+              fill="none"
+              stroke={strokeColor}
+              strokeOpacity={0.9}
+              strokeWidth={2.2}
+            />
           )}
         </svg>
 
         {/* Interactive Apple Optical '+' Hotspots directly over the 6 hardware parts (>= 36-44px hit targets) */}
         <div className="absolute inset-0 z-10 pointer-events-none">
           {EXPLODED_CHAPTERS.map((item) => {
-            const rawX = isDay ? item.dayAnchorX : item.anchorX;
-            const rawY = isDay ? item.dayAnchorY : item.anchorY;
-            // When exploded, gently elevate the Lock node slightly so all 6 hotspots remain cleanly tappable on 375px mobile
-            const displayY = item.isLock && normScrubSec < 9.8 ? rawY - 68 : rawY;
+            const visibleInCurrentState = !isAssembledView || Boolean(item.isLock);
+            const rawX =
+              isAssembledView && item.isLock
+                ? isDay
+                  ? (item.dayAssembledAnchorX ?? item.dayAnchorX)
+                  : (item.assembledAnchorX ?? item.anchorX)
+                : isDay
+                  ? item.dayAnchorX
+                  : item.anchorX;
+            const rawY =
+              isAssembledView && item.isLock
+                ? isDay
+                  ? (item.dayAssembledAnchorY ?? item.dayAnchorY)
+                  : (item.assembledAnchorY ?? item.anchorY)
+                : isDay
+                  ? item.dayAnchorY
+                  : item.anchorY;
             const leftPct = (rawX / 1200) * 100;
-            const topPct = (displayY / 675) * 100;
+            const topPct = (rawY / 675) * 100;
             const active = activeIdx === item.index;
 
             return (
@@ -943,10 +997,16 @@ export function ExplodedEarbudsStage({
                 onClick={() => handleSelectChapter(item.index)}
                 aria-label={`Inspect ${item.shortLabel}: ${item.pillSubtitle}`}
                 aria-pressed={active}
+                aria-hidden={!visibleInCurrentState}
+                tabIndex={visibleInCurrentState ? 0 : -1}
                 style={{ left: `${leftPct}%`, top: `${topPct}%` }}
-                className="pointer-events-auto group absolute -translate-x-1/2 -translate-y-1/2 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className={`group absolute -translate-x-1/2 -translate-y-1/2 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full transition-opacity duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                  visibleInCurrentState
+                    ? 'pointer-events-auto opacity-100'
+                    : 'pointer-events-none opacity-0'
+                }`}
               >
-                {!active && !prefersReducedMotion && (
+                {!active && !prefersReducedMotion && visibleInCurrentState && (
                   <span
                     aria-hidden="true"
                     className={`apple-hotspot-pulse absolute h-6 w-6 sm:h-7 sm:w-7 rounded-full border ${
@@ -958,9 +1018,7 @@ export function ExplodedEarbudsStage({
                   aria-hidden="true"
                   className={`relative flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border shadow-md backdrop-blur-md transition-all duration-200 group-hover:scale-110 ${
                     active
-                      ? isDay
-                        ? 'scale-110 border-[#047857] bg-[#047857] text-white'
-                        : 'scale-110 border-[#34D399] bg-[#34D399] text-[#05080C]'
+                      ? 'apple-hotspot-node-active scale-110'
                       : isDay
                         ? 'border-slate-900/20 bg-white/95 text-[#0F172A] group-hover:border-[#047857]'
                         : 'border-white/30 bg-[#0B111A]/90 text-white group-hover:border-[#34D399]'
@@ -1141,9 +1199,7 @@ export function ExplodedEarbudsStage({
         {/* Active Component Apple Bento Callout */}
         <div
           data-testid="exploded-active-callout"
-          className={`rounded-3xl p-5 sm:p-7 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between ${
-            isDay ? 'apple-bento-card' : 'apple-bento-card'
-          }`}
+          className="apple-bento-card rounded-3xl p-5 sm:p-7 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between"
         >
           <div className="space-y-2.5 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2">

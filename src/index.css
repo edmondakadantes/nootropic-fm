@@ -1253,6 +1253,26 @@ html[data-theme='daylight'] .apple-bento-card-featured {
   animation: appleHotspotPing 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
+.apple-hotspot-node-active {
+  background-color: #34D399 !important;
+  border-color: #34D399 !important;
+  color: #05080C !important;
+}
+
+.apple-hotspot-node-active * {
+  color: #05080C !important;
+}
+
+html[data-theme='daylight'] .apple-hotspot-node-active {
+  background-color: #047857 !important;
+  border-color: #047857 !important;
+  color: #FFFFFF !important;
+}
+
+html[data-theme='daylight'] .apple-hotspot-node-active * {
+  color: #FFFFFF !important;
+}
+
 /* Pitch-Obsidian 3D Exploded Hardware Theater — Seamless Apple Stage Across Night & Daylight */
 .exploded-cinema-viewport {
   background-color: #05080C !important;

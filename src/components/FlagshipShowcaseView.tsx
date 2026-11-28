@@ -638,9 +638,9 @@ export function FlagshipShowcaseView({
         </nav>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-14 px-3.5 pt-3 pb-12 sm:space-y-24 sm:px-6 sm:pt-7">
+      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-14 px-3.5 pt-2.5 pb-12 sm:space-y-24 sm:px-6 sm:pt-4">
         {/* SECTION 1: APPLE KEYNOTE ABOVE-THE-FOLD HERO + FULL-BLEED 3D STAGE */}
-        <section className="animate-rise space-y-3 sm:space-y-6">
+        <section className="animate-rise space-y-2.5 sm:space-y-4">
           {/* Row 1: Clean Typographic Eyebrow + Segmented Hardware Inspection Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div
@@ -696,16 +696,14 @@ export function FlagshipShowcaseView({
 
           {/* Row 2: Monumental Apple Keynote Typography + 2 Primary CTAs (Zero Box-in-Box) */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-            <div className="max-w-[760px] space-y-1.5 sm:space-y-2.5">
+            <div className="max-w-[780px] space-y-1 sm:space-y-2">
               <h1
-                className={`font-display text-[23px] leading-[1.07] font-bold tracking-[-0.03em] sm:text-4xl lg:text-[45px] lg:leading-[1.04] ${
+                className={`font-display text-[23px] leading-[1.07] font-bold tracking-[-0.03em] sm:text-4xl lg:text-[42px] lg:leading-[1.05] ${
                   isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
                 }`}
               >
                 Earbuds That Feel How You Feel —{' '}
-                <span className="text-aurora">
-                  And Tune Your <span className="sm:whitespace-nowrap">Mind Live.</span>
-                </span>
+                <span className="text-aurora">And Tune Your Mind Live.</span>
               </h1>
               <p
                 className={`text-[12px] leading-snug sm:text-base sm:leading-relaxed ${
@@ -838,20 +836,13 @@ export function FlagshipShowcaseView({
                     </div>
                   </div>
                 ) : (
-                  <div className="p-4 sm:p-6">
-                    <div
-                      className={`rounded-2xl border p-3 sm:p-5 ${
-                        isDay
-                          ? 'border-slate-900/10 bg-white'
-                          : 'border-white/10 bg-[#05080C]'
-                      }`}
+                  <div className={`p-4 sm:p-6 ${isDay ? 'bg-white' : 'bg-[#05080C]'}`}>
+                    <svg
+                      viewBox="0 0 640 330"
+                      className="w-full h-auto"
+                      role="img"
+                      aria-label="Acoustic CAD X-Ray Cross-Section of NootropicFM Earbuds Pro Wireless"
                     >
-                      <svg
-                        viewBox="0 0 640 330"
-                        className="w-full h-auto"
-                        role="img"
-                        aria-label="Acoustic CAD X-Ray Cross-Section of NootropicFM Earbuds Pro Wireless"
-                      >
                         <defs>
                           <pattern id="nfmCadGrid" width="32" height="32" patternUnits="userSpaceOnUse">
                             <path
@@ -1023,7 +1014,6 @@ export function FlagshipShowcaseView({
                           Wireless LC3 / Lossless SoC + Concha PPG HRV
                         </text>
                       </svg>
-                    </div>
                   </div>
                 )}
               </div>
@@ -1338,14 +1328,14 @@ export function FlagshipShowcaseView({
 
                       <div className="flex items-baseline justify-between gap-2">
                         <h3
-                          className={`font-display text-lg font-bold tracking-tight ${
+                          className={`font-display text-base sm:text-[17px] font-bold tracking-tight leading-snug ${
                             isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
                           }`}
                         >
                           {item.name}
                         </h3>
                         <span
-                          className={`font-display text-xl font-bold ${
+                          className={`font-display text-xl font-bold shrink-0 ${
                             isDay ? 'text-[#065F46]' : 'text-[#34D399]'
                           }`}
                         >
