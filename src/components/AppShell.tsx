@@ -106,15 +106,16 @@ export function AppShell({
             className={`group flex w-full items-center gap-2.5 text-left ${
               isZenLocked ? 'justify-center' : ''
             }`}
-            title="Return to Studio Home"
+            title="Restart Neuro-Acoustic Onboarding (Step 1)"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#131518] text-[#34D399] transition group-hover:border-white/30">
               <Radio className="h-4 w-4" />
             </div>
             {!isZenLocked && (
               <div className="min-w-0">
-                <div className="font-display text-base font-bold leading-none tracking-tight text-[#F3F1EC]">
-                  nootropic<span className="text-[#34D399]">.fm</span>
+                <div className="font-display text-[15px] font-bold leading-none tracking-tight text-[#F3F1EC]">
+                  <span className="text-[#34D399]">app.</span>nootropic
+                  <span className="text-[#34D399]">.fm</span>
                 </div>
                 <div className="mt-0.5 font-mono-tech text-[9.5px] uppercase tracking-[0.15em] text-[#34D399]/85">
                   Tune your mind
@@ -209,16 +210,18 @@ export function AppShell({
               {/* Mobile Logo (hidden lg+ because Sidebar Rail holds brand mark) */}
               <button
                 type="button"
+                data-testid="app-brand-logo"
                 onClick={onLogoClick}
                 className="group flex shrink-0 items-center gap-2 text-left lg:hidden"
-                title="Return to Studio Home"
+                title="Restart Neuro-Acoustic Onboarding (Step 1)"
               >
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#131518] text-[#34D399]">
                   <Radio className="h-4 w-4" />
                 </div>
                 <div className="whitespace-nowrap">
-                  <div className="font-display text-sm font-bold leading-none tracking-tight text-[#F3F1EC]">
-                    nootropic<span className="text-[#34D399]">.fm</span>
+                  <div className="font-display text-[13px] sm:text-sm font-bold leading-none tracking-tight text-[#F3F1EC]">
+                    <span className="text-[#34D399]">app.</span>nootropic
+                    <span className="text-[#34D399]">.fm</span>
                   </div>
                   <div className="mt-0.5 font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#34D399]/85">
                     Tune your mind

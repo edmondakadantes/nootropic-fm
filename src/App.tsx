@@ -1112,10 +1112,11 @@ export default function App() {
             if (activeRec && screen === 'player') {
               setSessionDisplay('minimized');
             }
+            setForceFreshStep1(true);
             setSelectedPreset(null);
             setFieldMood('default');
             setCheckinResetNonce((n) => n + 1);
-            setScreen('studio_home');
+            setScreen('checkin');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
           isZenLocked={isZenLocked}

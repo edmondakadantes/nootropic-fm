@@ -104,16 +104,16 @@ function measureEnvelopeDepthAtHz(samples, sampleRate, targetHz) {
   return { meanRms: mean, modAmp, modIndex, peakToTrough };
 }
 
-test('1. Logo navigation in App.tsx always routes to main landing page even when profile exists', () => {
+test('1. Logo navigation in App.tsx always routes cleanly to Step 1 onboarding even when profile exists', () => {
   const appSrc = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf8');
   assert.ok(
     !appSrc.includes("onLogoClick={() => {\n            if (activeRec && screen === 'player') {\n              setSessionDisplay('minimized');\n            }\n            setSelectedPreset(null);\n            setScreen(profile ? 'checkin' : 'studio_home');"),
-    'Header logo must not trap logged-in profiles on checkin screen'
+    'Header logo must not branch conditionally between checkin and studio_home'
   );
   assert.match(
     appSrc,
-    /onLogoClick=\{\(\)\s*=>\s*\{[\s\S]{0,420}setScreen\('studio_home'\);\s*\r?\n\s*window\.scrollTo\(\{\s*top:\s*0/,
-    'Header logo click must unconditionally setScreen("studio_home") and scroll to top'
+    /onLogoClick=\{\(\)\s*=>\s*\{[\s\S]{0,480}setForceFreshStep1\(true\);[\s\S]{0,200}setScreen\('checkin'\);\s*\r?\n\s*window\.scrollTo\(\{\s*top:\s*0/,
+    'Header logo click must unconditionally setForceFreshStep1(true), setScreen("checkin"), and scroll to top'
   );
 });
 
