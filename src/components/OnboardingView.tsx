@@ -106,7 +106,7 @@ export function OnboardingView({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
           <div className={role === 'other' ? 'sm:col-span-8' : 'sm:col-span-5'}>
             <label htmlFor="onb-display-name" className="mb-1 block text-[11px] font-medium text-[#A3A39E]">
-              First name / Nickname (optional)
+              First Name (optional — for voice guidance)
             </label>
             <input
               id="onb-display-name"
@@ -180,7 +180,9 @@ export function OnboardingView({
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] font-medium text-[#A3A39E]">Primary Field / Role</div>
+          <div className="text-[11px] font-medium text-[#A3A39E]">
+            Your Profession / Primary Field
+          </div>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {(Object.keys(ROLE_SHORT_LABELS) as UserRole[])
               .filter((r) => r !== 'driver')
@@ -198,7 +200,7 @@ export function OnboardingView({
                     : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/25 hover:text-[#F3F1EC]'
                 }`}
               >
-                {ROLE_SHORT_LABELS[r]}
+                {r === 'other' ? 'Other Profession' : ROLE_SHORT_LABELS[r]}
               </button>
             ))}
           </div>
@@ -216,7 +218,7 @@ export function OnboardingView({
                   setOccupationLabel(e.target.value);
                   setSaveError(null);
                 }}
-                placeholder="e.g. Architect, Surgeon, Pilot, Chef, Trader, Musician..."
+                placeholder="e.g. Dancer, Architect, Surgeon, Pilot, Chef, Trader, Musician..."
                 className="w-full rounded-xl border border-white/15 bg-[#0B0C0E] px-3 py-2 text-xs text-[#F3F1EC] placeholder-[#8E8E88] focus:border-emerald-400 focus:outline-none"
               />
             </div>

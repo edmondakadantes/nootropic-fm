@@ -1363,7 +1363,7 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       const emptyVal = ageIn.value;
       setter.call(ageIn, '32');
       ageIn.dispatchEvent(new Event('input', { bubbles: true }));
-      const otherBtn = Array.from(document.querySelectorAll('button')).find(b => /^Other$/i.test((b.textContent || '').trim()));
+      const otherBtn = Array.from(document.querySelectorAll('button')).find(b => /Other Profession|^Other$/i.test((b.textContent || '').trim()));
       otherBtn?.click();
       return { emptyVal };
     })()`);

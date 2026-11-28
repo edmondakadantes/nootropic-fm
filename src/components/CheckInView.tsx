@@ -440,7 +440,7 @@ export function CheckInView({
       return 'Please select your gender (you can pick "Prefer not to say").';
     }
     if (!role) {
-      return 'Please choose what best describes your day.';
+      return 'Please select your profession or primary field.';
     }
     if (role === 'other' && occupationLabel.trim().length < 2) {
       return 'Please type your profession or craft to continue.';
@@ -1062,14 +1062,14 @@ export function CheckInView({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
             <div className="sm:col-span-8">
               <label className="mb-1 block text-[11px] font-medium text-[#A3A39E]">
-                First name / Callsign <span className="text-[#8E8E88]">(optional, anonymous by default)</span>
+                First Name <span className="text-[#8E8E88]">(optional — for voice guidance)</span>
               </label>
               <input
                 type="text"
                 maxLength={28}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="e.g. Alex (or leave blank for anonymous pass)"
+                placeholder="e.g. Alex (optional)"
                 className="w-full rounded-xl border border-white/12 bg-[#0B0C0E] px-3 py-2.5 text-xs text-[#F3F1EC] placeholder-[#5F605C] focus:border-emerald-400 focus:outline-none"
               />
             </div>
@@ -1121,10 +1121,10 @@ export function CheckInView({
             </div>
           </div>
 
-          {/* Primary Work / Archetype */}
+          {/* Primary Profession / Field */}
           <div className="space-y-2">
             <div className="text-[11px] font-medium text-[#A3A39E]">
-              What best describes your day? <span className="text-[#34D399]">(required)</span>
+              Your Profession / Primary Field <span className="text-[#34D399]">(required)</span>
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {(Object.keys(ROLE_SHORT_LABELS) as UserRole[])
@@ -1143,7 +1143,7 @@ export function CheckInView({
                         : 'border-white/[0.08] bg-[#131417] text-[#A3A39E] hover:border-white/20 hover:text-[#F3F1EC]'
                     }`}
                   >
-                    {ROLE_SHORT_LABELS[r]}
+                    {r === 'other' ? 'Other Profession' : ROLE_SHORT_LABELS[r]}
                   </button>
                 ))}
             </div>
@@ -1162,7 +1162,7 @@ export function CheckInView({
                     setOccupationLabel(e.target.value);
                     setAgeError(null);
                   }}
-                  placeholder="e.g. Architect, Surgeon, Pilot, Chef, Trader, Musician, Therapist..."
+                  placeholder="e.g. Dancer, Architect, Surgeon, Pilot, Chef, Trader, Musician..."
                   className="w-full rounded-lg border border-white/15 bg-[#0B0C0E] px-3.5 py-2.5 text-xs text-[#F3F1EC] placeholder-[#5F605C] focus:border-emerald-400 focus:outline-none"
                 />
               </div>
