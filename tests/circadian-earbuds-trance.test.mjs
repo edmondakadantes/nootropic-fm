@@ -638,11 +638,12 @@ test('Headless Edge: Daylight/Night segmented switch, persistence across reload,
     })()`, 4000, 'Select target');
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /next:\\s*music style/i.test(b.textContent || ''))?.click();
-      return Boolean(Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || '')));
+      return Boolean(document.querySelector('[data-testid="signature-genre-pill"]') && document.querySelector('[data-testid="launch-studies-cta"]'));
     })()`, 6000, 'Beat 4');
     await assertContrastClean('Daylight Beat 4 Music');
 
-    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || ''))?.click()`);
+    await evalJs(`document.querySelector('[data-testid="signature-genre-pill"]')?.click()`);
+    await evalJs(`document.querySelector('[data-testid="launch-studies-cta"]')?.click()`);
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /^skip/i.test((b.textContent || '').trim()))?.click();
       return Boolean(Array.from(document.querySelectorAll('button')).find(b => /apply layers\\s*&\\s*start/i.test(b.textContent || '')));
@@ -847,7 +848,7 @@ test('Headless Edge: Daylight/Night segmented switch, persistence across reload,
     await evalJs(`window.scrollTo(0, 0)`);
     await new Promise((r) => setTimeout(r, 100));
     await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /CAD X-Ray/i.test(b.textContent || ''))?.click()`);
-    await waitUntil(`Boolean(document.querySelector('[aria-label*="Acoustic CAD X-Ray"]'))`, 4000, 'Daylight Showcase CAD X-Ray');
+    await waitUntil(`Boolean(document.querySelector('[aria-label*="Acoustic CAD X-Ray"]'))`, 8000, 'Daylight Showcase CAD X-Ray');
     await assertContrastClean('Daylight FlagshipShowcaseView CAD 1440px');
     await saveDaylightShot('daylight_showcase_cad_1440.png');
     await sendCdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });

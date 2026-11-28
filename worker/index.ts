@@ -2061,7 +2061,7 @@ export default {
 
       // POST /api/profile — Creates/updates 18+ listener profile with SHA-256 auth token
       if (url.pathname === '/api/profile' && request.method === 'POST') {
-        const allowed = await checkDailyRateLimit(env.DB, request, 'profile', 60);
+        const allowed = await checkDailyRateLimit(env.DB, request, 'profile', 240);
         if (!allowed) {
           return json({ error: 'Daily profile rate limit reached. Please try again tomorrow.' }, 429, request);
         }

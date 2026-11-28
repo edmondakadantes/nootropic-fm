@@ -185,6 +185,7 @@ export default function App() {
   const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>(() => resolveSurfaceMode());
   const [screen, setScreen] = useState<Screen>('checkin');
   const [checkinResetNonce, setCheckinResetNonce] = useState(0);
+  const [forceFreshStep1, setForceFreshStep1] = useState(false);
   const [booting, setBooting] = useState(hasInitialHashSync);
   const [runtimeConfig, setRuntimeConfig] = useState<AppRuntimeConfig | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -654,6 +655,7 @@ export default function App() {
       );
       if (issuedCode) setSyncCode(issuedCode);
       setProfile(saved);
+      setForceFreshStep1(false);
     },
     [profile?.id, syncCode]
   );
@@ -664,6 +666,7 @@ export default function App() {
     saveStoredProfileAuth(saved.id, profileToken, issuedCode ?? syncCode ?? undefined);
     if (issuedCode) setSyncCode(issuedCode);
     setProfile(saved);
+    setForceFreshStep1(false);
     setSelectedPreset(null);
     setCheckinResetNonce((n) => n + 1);
     setScreen('checkin');
@@ -722,6 +725,7 @@ export default function App() {
       activeProfile = saved;
     }
 
+    setForceFreshStep1(false);
     const { profileUpdate: _ignored, ephemeralMode: _eph, ...sessionPayload } = payload;
     await startSession({
       profileId: activeProfile.id,
@@ -1290,6 +1294,7 @@ export default function App() {
               runtimeConfig={runtimeConfig}
               pendingDebrief={pendingDebrief}
               initialPreset={selectedPreset}
+              forceFreshStep1={forceFreshStep1}
               themeMode={themeMode}
               onClearPreset={() => setSelectedPreset(null)}
               onOpenPendingDebrief={handleOpenPendingDebrief}
@@ -1550,6 +1555,13 @@ export default function App() {
             onRestoreIdentity={() => void handleRestoreIdentity()}
             identityStatus={identityStatus}
             onEditProfile={() => setScreen('onboarding')}
+            onRetestStep1KeepPro={() => {
+              setForceFreshStep1(true);
+              setSelectedPreset(null);
+              setFieldMood('default');
+              setCheckinResetNonce((n) => n + 1);
+              setScreen('checkin');
+            }}
             onSwitchIdentity={handleSwitchIdentity}
             onOpenHugginsCheck={() => setShowHugginsModal(true)}
             onOpenSoundSystems={() => setShowSoundSystemsModal(true)}

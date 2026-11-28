@@ -36,6 +36,7 @@ interface SystemPillDrawerProps {
   onRestoreIdentity: () => void;
   identityStatus: { kind: 'ok' | 'err'; msg: string } | null;
   onEditProfile: () => void;
+  onRetestStep1KeepPro?: () => void;
   onSwitchIdentity: () => void;
   onOpenHugginsCheck: () => void;
   onOpenSoundSystems: () => void;
@@ -61,6 +62,7 @@ export function SystemPillDrawer({
   onRestoreIdentity,
   identityStatus,
   onEditProfile,
+  onRetestStep1KeepPro,
   onSwitchIdentity,
   onOpenHugginsCheck,
   onOpenSoundSystems,
@@ -166,6 +168,20 @@ export function SystemPillDrawer({
                   Switch Person / Local-Only
                 </button>
               </div>
+              {isPro && onRetestStep1KeepPro && (
+                <button
+                  type="button"
+                  data-testid="retest-step1-keep-pro"
+                  onClick={() => {
+                    onClose();
+                    onRetestStep1KeepPro();
+                  }}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/[0.08] px-3 py-2.5 text-xs font-semibold text-[#34D399] transition hover:border-emerald-400/70"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span>Retest Step 1 Onboarding (Keep PRO Active)</span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2.5">

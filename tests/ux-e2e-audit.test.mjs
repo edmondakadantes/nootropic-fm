@@ -1111,11 +1111,12 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Deep Uninterrupted Flow/i.test(b.textContent || ''))?.click()`);
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /next:\\s*music style/i.test(b.textContent || ''))?.click();
-      return Boolean(Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || '')));
+      return Boolean(document.querySelector('[data-testid="signature-genre-pill"]') && document.querySelector('[data-testid="launch-studies-cta"]'));
     })()`, 5000, 'Beat 4 375px');
     await assertNoOverflowAndClippedHeader('Studio Beat 4 375px', 375);
 
-    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || ''))?.click()`);
+    await evalJs(`document.querySelector('[data-testid="signature-genre-pill"]')?.click()`);
+    await evalJs(`document.querySelector('[data-testid="launch-studies-cta"]')?.click()`);
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /^skip/i.test((b.textContent || '').trim()))?.click();
       return Boolean(Array.from(document.querySelectorAll('button')).find(b => /apply layers\\s*&\\s*start/i.test(b.textContent || '')));
@@ -1327,8 +1328,8 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
       mobile: false,
     });
     await sendCdp('Page.navigate', { url: `http://127.0.0.1:${port}/?surface=studio&target=deep_flow&duration=45` });
-    await waitUntil(`Boolean(document.body.innerText.includes('Selected shift:') && document.body.innerText.includes('Deep Flow State (45m)'))`, 6000, 'Outcome Deep-Link pre-selection');
-    await waitUntil(`Boolean(Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || '')))`, 4000, 'Deep-Link skips straight to Beat 4');
+    await waitUntil(`Boolean(document.body?.innerText?.includes('Selected shift:') && document.body?.innerText?.includes('Deep Flow State (45m)'))`, 6000, 'Outcome Deep-Link pre-selection');
+    await waitUntil(`Boolean(document.querySelector('[data-testid="signature-genre-pill"]') && document.querySelector('[data-testid="launch-studies-cta"]'))`, 4000, 'Deep-Link skips straight to Beat 4');
 
     // Restore sync pass via SystemPillDrawer to access OnboardingView ('Edit Profile Details') & verify both 375px and 1280px
     await evalJs(`document.querySelector('[data-testid="system-pill-trigger"]')?.click()`);
@@ -1720,9 +1721,10 @@ test('Headless Edge E2E: PlayerView suspended-AudioContext autoplay recovery + d
     await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Deep Uninterrupted Flow/i.test(b.textContent || ''))?.click()`);
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /next:\\s*music style/i.test(b.textContent || ''))?.click();
-      return Boolean(Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || '')));
+      return Boolean(document.querySelector('[data-testid="signature-genre-pill"]') && document.querySelector('[data-testid="launch-studies-cta"]'));
     })()`, 5000, 'Beat 4');
-    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || ''))?.click()`);
+    await evalJs(`document.querySelector('[data-testid="signature-genre-pill"]')?.click()`);
+    await evalJs(`document.querySelector('[data-testid="launch-studies-cta"]')?.click()`);
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /^skip/i.test((b.textContent || '').trim()))?.click();
       return Boolean(Array.from(document.querySelectorAll('button')).find(b => /apply layers\\s*&\\s*start/i.test(b.textContent || '')));
@@ -1778,9 +1780,10 @@ test('Headless Edge E2E: PlayerView suspended-AudioContext autoplay recovery + d
     await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Deep Uninterrupted Flow/i.test(b.textContent || ''))?.click()`);
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /next:\\s*music style/i.test(b.textContent || ''))?.click();
-      return Boolean(Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || '')));
+      return Boolean(document.querySelector('[data-testid="signature-genre-pill"]') && document.querySelector('[data-testid="launch-studies-cta"]'));
     })()`, 5000, 'Beat 4 (Play-button test)');
-    await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /Lock NootropicFM Mode/i.test(b.textContent || ''))?.click()`);
+    await evalJs(`document.querySelector('[data-testid="signature-genre-pill"]')?.click()`);
+    await evalJs(`document.querySelector('[data-testid="launch-studies-cta"]')?.click()`);
     await waitUntil(`(() => {
       Array.from(document.querySelectorAll('button')).find(b => /^skip/i.test((b.textContent || '').trim()))?.click();
       return Boolean(Array.from(document.querySelectorAll('button')).find(b => /apply layers\\s*&\\s*start/i.test(b.textContent || '')));

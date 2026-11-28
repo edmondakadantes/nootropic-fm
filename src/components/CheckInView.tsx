@@ -82,6 +82,7 @@ interface CheckInViewProps {
   runtimeConfig: AppRuntimeConfig | null;
   pendingDebrief: SessionRecord | null;
   initialPreset?: MoodPresetSelection | null;
+  forceFreshStep1?: boolean;
   themeMode?: 'daylight' | 'night';
   onClearPreset?: () => void;
   onOpenPendingDebrief: () => void;
@@ -143,6 +144,7 @@ export function CheckInView({
   runtimeConfig,
   pendingDebrief,
   initialPreset = null,
+  forceFreshStep1 = false,
   themeMode = 'night',
   onClearPreset,
   onOpenPendingDebrief,
@@ -154,16 +156,16 @@ export function CheckInView({
   onBackToStudio,
   onLaunchUnifiedSession,
 }: CheckInViewProps) {
-  const onboardingComplete = isProfileOnboardingComplete(profile);
+  const onboardingComplete = isProfileOnboardingComplete(profile) && !forceFreshStep1;
   const isFirstVisit = !onboardingComplete;
   const presetMicro = initialPreset
     ? NEURAL_MICRO_STATES.find((s) => s.id === initialPreset.microStateId) ?? null
     : null;
   const [beat, setBeat] = useState<1 | 2 | 3 | 4>(
-    initialPreset ? 4 : onboardingComplete ? 2 : 1
+    forceFreshStep1 ? 1 : initialPreset ? 4 : onboardingComplete ? 2 : 1
   );
 
-  // Beat 1: Neural Identity & Demographics (ZERO pre-filled fields until real Onboarding is completed!)
+  // Beat 1: Neural Identity & Demographics (ZERO pre-filled fields until real Onboarding is completed or when retesting Step 1!)
   const [introText, setIntroText] = useState('');
   const [displayName, setDisplayName] = useState(
     onboardingComplete ? (profile?.displayName ?? '') : ''
@@ -176,7 +178,7 @@ export function CheckInView({
     onboardingComplete ? (profile?.gender ?? null) : null
   );
   const [role, setRole] = useState<UserRole | null>(
-    onboardingComplete && profile ? profile.role : null
+    onboardingComplete ? (profile?.role === 'driver' ? 'knowledge_worker' : (profile?.role ?? null)) : null
   );
   const [occupationLabel, setOccupationLabel] = useState(
     onboardingComplete ? (profile?.occupationLabel ?? '') : ''
@@ -234,6 +236,15 @@ export function CheckInView({
   }, [beat]);
 
   useEffect(() => {
+    if (forceFreshStep1) {
+      setDisplayName('');
+      setAgeInput('');
+      setGender(null);
+      setRole(null);
+      setOccupationLabel('');
+      setBeat(1);
+      return;
+    }
     if (profile && isProfileOnboardingComplete(profile)) {
       setDisplayName(profile.displayName ?? '');
       setAgeInput(String(Math.max(18, profile.age)));
@@ -249,7 +260,7 @@ export function CheckInView({
       setOccupationLabel('');
       setBeat(initialPreset ? 4 : 1);
     }
-  }, [profile?.id, onboardingComplete, initialPreset]);
+  }, [profile?.id, onboardingComplete, initialPreset, forceFreshStep1]);
 
   useEffect(() => {
     if (selectedGoalSlug === 'trance_lock') {
@@ -986,14 +997,21 @@ export function CheckInView({
             <span className="font-mono-tech uppercase tracking-[0.14em] text-[#34D399]">
               01 / 04 · Neuro-Acoustic Profile (Calibrated Once)
             </span>
-            <button
-              type="button"
-              onClick={onOpenIdentityModal}
-              className="inline-flex items-center gap-1 font-medium text-[#D4D4CE] hover:text-[#34D399]"
-            >
-              <KeyRound className="h-3 w-3 text-[#34D399]" />
-              Have a Sync Key? Restore
-            </button>
+            {profile?.planTier === 'pro' ? (
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-[#0A1411] px-2 py-0.5 font-mono-tech text-[10px] font-bold text-[#34D399]">
+                <ShieldCheck className="h-3 w-3" />
+                PRO Lifetime Active
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenIdentityModal}
+                className="inline-flex items-center gap-1 font-medium text-[#D4D4CE] hover:text-[#34D399]"
+              >
+                <KeyRound className="h-3 w-3 text-[#34D399]" />
+                Have a Sync Key? Restore
+              </button>
+            )}
           </div>
 
           {/* Natural text/voice intro box */}
@@ -1580,91 +1598,52 @@ export function CheckInView({
       )}
 
       {/* ===================================================================== */}
-      {/* BEAT 4: STANDALONE NOOTROPIC FM MODE vs 10 STUDIO MIX GENRES          */}
+      {/* BEAT 4: UNIFIED MUSIC STYLE & SIGNATURE GENRE SELECTOR                */}
       {/* ===================================================================== */}
       {beat === 4 && (
         <div key="beat-4" className="animate-step glass-stage w-full rounded-2xl p-5 sm:p-7 space-y-5">
-          {/* SECTION A: STANDALONE FLAGSHIP NOOTROPIC FM SIGNATURE ENGINE */}
-          <div
-            onClick={() => {
-              setGenreChoice('nootropic_trance');
-            }}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setGenreChoice('nootropic_trance');
-              }
-            }}
-            className={`cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all space-y-3 ${
-              genreChoice === 'nootropic_trance'
-                ? themeMode === 'daylight'
-                  ? 'border-emerald-700/50 bg-[#E6F7F0] shadow-[0_8px_22px_-12px_rgba(4,120,87,0.28)]'
-                  : 'border-emerald-400/80 bg-emerald-500/[0.11] shadow-[0_0_28px_rgba(52,211,153,0.16)]'
-                : 'border-emerald-400/35 bg-[#0B0C0E] hover:border-emerald-400/65 hover:bg-emerald-500/[0.06]'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/45 bg-emerald-500/15 px-2.5 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
-                <Zap className="h-3 w-3" />
-                Standalone Flagship Engine · Separate from Studio Mix
-              </div>
-              <span className="inline-flex items-center gap-1 rounded border border-white/12 bg-[#131518] px-2 py-0.5 font-mono-tech text-[9.5px] font-semibold text-[#D4D4CE]">
-                <Headphones className="h-3 w-3 text-[#34D399]" />
-                In-Ear Buds Only · 6×40 Hz CFC
-              </span>
-            </div>
-
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div className="space-y-1">
-                <div className="font-display text-base font-bold text-[#F3F1EC] sm:text-lg">
-                  {genreChoice === 'nootropic_trance' ? '✓ ' : ''}NootropicFM Mode — Deep Trance &amp; Neural Lock
-                </div>
-                <p className="text-xs leading-relaxed text-[#A3A39E]">
-                  Locks our dedicated <strong>6 Hz Theta × 40 Hz Gamma</strong> Cross-Frequency
-                  Coupling directly onto phase-aligned <strong>120.000 BPM</strong> hypnotic
-                  sub-bass stems (0% sham dilution, maximum tunnel immersion).
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={starting}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setGenreChoice('nootropic_trance');
-                  void handleLaunch('nootropic_trance');
-                }}
-                className="btn-aurora inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Lock NootropicFM Mode
-              </button>
-            </div>
-          </div>
-
-          {/* CLEAN ARCHITECTURAL DIVIDER */}
-          <div className="relative flex items-center py-0.5">
-            <div className="flex-grow border-t border-white/10" />
-            <span className="mx-3 shrink-0 font-mono-tech text-[10px] font-semibold uppercase tracking-[0.16em] text-[#8E8E88]">
-              Or Pair Your Study With 10 Studio Mix Genres
-            </span>
-            <div className="flex-grow border-t border-white/10" />
-          </div>
-
-          {/* SECTION B: 10 STANDARD STUDIO MIX GENRES */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="inline-flex items-center gap-1.5 font-medium text-[#F3F1EC]">
                 <Music2 className="h-4 w-4 text-[#34D399]" />
-                Standard Studio Mix Carrier (blended with matched PubMed studies)
+                Select your music carrier (blended with matched PubMed studies)
               </span>
               <span className="font-mono-tech text-[10px] uppercase tracking-wider text-[#8E8E88]">
-                10 Studio Genres · Lyric-free
+                Signature + 10 Genres · Lyric-free
               </span>
             </div>
 
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="signature-genre-pill"
+                onClick={() => setGenreChoice('nootropic_trance')}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition ${
+                  genreChoice === 'nootropic_trance'
+                    ? themeMode === 'daylight'
+                      ? 'border-emerald-700/65 bg-[#E6F7F0] text-[#065F46] shadow-sm'
+                      : 'border-emerald-400/80 bg-[#0D221B] text-[#F3F1EC] shadow-[0_0_18px_rgba(52,211,153,0.18)]'
+                    : themeMode === 'daylight'
+                      ? 'border-emerald-700/40 bg-[#F0FDF4] text-[#065F46] hover:border-emerald-700/65'
+                      : 'border-emerald-400/45 bg-[#0E1614] text-[#F3F1EC] hover:border-emerald-400/75'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#34D399]" />
+                <span>
+                  {genreChoice === 'nootropic_trance' ? '✓ ' : ''}
+                  NootropicFM
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono-tech text-[9px] font-bold uppercase tracking-wider ${
+                    themeMode === 'daylight'
+                      ? 'border border-emerald-700/30 bg-[#D1FAE5] text-[#064E3B]'
+                      : 'border border-emerald-400/35 bg-[#0A1411] text-[#34D399]'
+                  }`}
+                >
+                  Signature
+                </span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setGenreChoice('auto')}
@@ -1723,7 +1702,15 @@ export function CheckInView({
               </div>
             )}
 
-            {genreChoice !== 'auto' && (
+            {genreChoice === 'nootropic_trance' && (
+              <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/[0.06] px-3.5 py-2 text-[11px] text-[#D4D4CE]">
+                <strong className="text-[#34D399]">NootropicFM Signature:</strong> House 120 BPM
+                hypnotic sub-bass locked to pure 6×40 Hz Theta-Gamma waves for deep tunnel focus
+                (headphones required).
+              </div>
+            )}
+
+            {genreChoice !== 'auto' && genreChoice !== 'nootropic_trance' && (
               <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3.5 py-2 text-[11px] text-[#D4D4CE]">
                 <strong className="text-[#34D399]">{GENRE_META[genreChoice].label}:</strong>{' '}
                 {GENRE_META[genreChoice].shortDesc} ·{' '}
@@ -1743,6 +1730,7 @@ export function CheckInView({
             </button>
             <button
               type="button"
+              data-testid="launch-studies-cta"
               disabled={starting}
               onClick={() => void handleLaunch()}
               className="btn-aurora flex flex-1 items-center justify-center gap-2.5 rounded-xl px-6 py-4 text-sm font-semibold disabled:opacity-60 sm:text-base"
