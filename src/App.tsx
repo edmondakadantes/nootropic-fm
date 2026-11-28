@@ -501,13 +501,23 @@ export default function App() {
     void boot();
   }, []);
 
-  const moodFromTarget = useCallback((env: SessionEnvironment, target: TargetState): FieldMood => {
-    if (env === 'driving') return 'driving';
-    if (target === 'calm_reset') return 'calm';
-    if (target === 'deep_flow') return 'flow';
-    if (target === 'sleep_winddown') return 'sleep';
-    return 'focus';
-  }, []);
+  const moodFromTarget = useCallback(
+    (
+      env: SessionEnvironment,
+      target: TargetState,
+      genre?: ResolvedGenre | MusicGenreChoice,
+      customGoalSlug?: string
+    ): FieldMood => {
+      if (env === 'driving') return 'driving';
+      if (genre === 'nootropic_trance') return 'flow';
+      if (customGoalSlug && /creative|alpha|divergent/i.test(customGoalSlug)) return 'creative';
+      if (target === 'calm_reset') return 'calm';
+      if (target === 'sleep_winddown') return 'sleep';
+      if (target === 'deep_flow') return 'flow';
+      return 'focus';
+    },
+    []
+  );
 
   const handleLaunchDirectRecommendation = useCallback(
     (rec: ProtocolRecommendation) => {
@@ -515,7 +525,9 @@ export default function App() {
       setActiveRec(rec);
       setSessionDisplay('full');
       setPlayerSnapshot(null);
-      setFieldMood(moodFromTarget(rec.environment, rec.targetState));
+      setFieldMood(
+        moodFromTarget(rec.environment, rec.targetState, rec.params.genre, rec.customGoalSlug)
+      );
       setScreen('player');
     },
     [moodFromTarget]
@@ -583,13 +595,27 @@ export default function App() {
       setActiveRec(null);
       setResearching(true);
       setRevealOrigin(originScreen);
-      setFieldMood(moodFromTarget(payload.environment, payload.targetState));
+      setFieldMood(
+        moodFromTarget(
+          payload.environment,
+          payload.targetState,
+          payload.requestedGenre,
+          payload.customGoalSlug
+        )
+      );
       setScreen('reveal');
       try {
         const { recommendation } = await api.startProtocol(payload);
         setActiveRec(recommendation);
         setPendingDebrief(null);
-        setFieldMood(moodFromTarget(recommendation.environment, recommendation.targetState));
+        setFieldMood(
+          moodFromTarget(
+            recommendation.environment,
+            recommendation.targetState,
+            recommendation.params.genre,
+            recommendation.customGoalSlug
+          )
+        );
       } catch (err) {
         setErrorBanner(err instanceof Error ? err.message : 'Unable to start protocol');
         setScreen(originScreen);
@@ -1049,8 +1075,11 @@ export default function App() {
     Boolean(activeRec) && sessionDisplay === 'minimized' && screen !== 'player';
 
   return (
-    <div className="relative min-h-dvh flex flex-col overflow-x-hidden bg-[#0A0B0C]">
-      {/* Architectural studio calibration backdrop */}
+    <div
+      data-neural-mood={fieldMood}
+      className="relative min-h-dvh flex flex-col overflow-x-hidden bg-[#07090F] transition-colors duration-500"
+    >
+      {/* 2030 Neural-Acoustic OS Live Resonance Field */}
       <AmbientField mood={fieldMood} activePulse={audioActive} themeMode={themeMode} />
 
       {surfaceMode === 'showcase' ? (
@@ -1081,6 +1110,7 @@ export default function App() {
       ) : (
         <AppShell
           activeTab={activeTab}
+          mood={fieldMood}
           onSelectTab={(tab) => {
             if (tab === 'studio') {
               if (activeRec && sessionDisplay === 'full') {
@@ -1458,6 +1488,7 @@ export default function App() {
               isPro={profile?.planTier === 'pro'}
               stripeAvailable={runtimeConfig?.stripeBillingAvailable ?? false}
               themeMode={themeMode}
+              mood={fieldMood}
               minimized={sessionDisplay === 'minimized' || screen !== 'player'}
               showSessionOneSilentToast={disclosure.showSessionOneSilentToast}
               showPvtLabBadge={disclosure.showPvtLabBadge}

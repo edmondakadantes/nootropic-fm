@@ -285,13 +285,20 @@ export function CheckInView({
     );
 
   const activeMood: FieldMood =
-    targetState === 'calm_reset'
-      ? 'calm'
-      : targetState === 'deep_flow'
-        ? 'flow'
-        : targetState === 'sleep_winddown'
-          ? 'sleep'
-          : 'focus';
+    beat === 4 && genreChoice === 'nootropic_trance'
+      ? 'flow'
+      : (selectedGoalSlug && /creative|alpha|divergent/i.test(selectedGoalSlug)) ||
+          /creative|alpha|divergent/i.test(goalText)
+        ? 'creative'
+        : !targetPicked && beat === 1
+          ? 'default'
+          : targetState === 'calm_reset'
+            ? 'calm'
+            : targetState === 'sleep_winddown'
+              ? 'sleep'
+              : targetState === 'deep_flow'
+                ? 'flow'
+                : 'focus';
 
   useEffect(() => {
     onMoodChange?.(activeMood);
@@ -875,7 +882,7 @@ export function CheckInView({
         {beat === 1 && (
           <>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#F3F1EC] sm:text-4xl leading-[1.12]">
-              Build your <span className="text-[#34D399]">Neuro-Acoustic Profile.</span>
+              Build your <span className="neural-accent-text">Neuro-Acoustic Profile.</span>
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#A3A39E] sm:text-base">
               Share who you are, your age, and your craft so the{' '}
@@ -888,33 +895,34 @@ export function CheckInView({
 
         {beat === 2 && (
           <>
-            <p className="mt-3 font-mono-tech text-[11px] uppercase tracking-wider text-[#34D399]">
+            <p className="mt-3 font-mono-tech text-[11px] uppercase tracking-wider neural-accent-text">
               {isFirstVisit
                 ? `${displayName.trim() ? `${displayName.trim()} · ` : ''}${liveProfileSummary}`
                 : `Ready to tune${displayName.trim() ? `, ${displayName.trim()}` : ''}`}
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#F3F1EC] sm:text-4xl leading-[1.12]">
-              How are you <span className="text-[#34D399]">feeling right now?</span>
+              How are you <span className="neural-accent-text">feeling right now?</span>
             </h1>
           </>
         )}
 
         {beat === 3 && (
           <>
-            <p className="mt-3 font-mono-tech text-[11px] text-[#34D399]">
+            <p className="mt-3 font-mono-tech text-[11px] neural-accent-text">
               Current state: {(selectedMicroState ?? DEFAULT_MICRO_STATE).label} (Energy{' '}
               {(neuralCoords ?? DEFAULT_MICRO_STATE).energy}% · Clarity{' '}
               {(neuralCoords ?? DEFAULT_MICRO_STATE).clarity}%)
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#F3F1EC] sm:text-3xl leading-[1.12]">
-              What state do you want to reach, <span className="text-[#34D399]">and for how long?</span>
+              What state do you want to reach,{' '}
+              <span className="neural-accent-text">and for how long?</span>
             </h1>
           </>
         )}
 
         {beat === 4 && (
           <>
-            <p className="mt-3 font-mono-tech text-[11px] text-[#34D399]">
+            <p className="mt-3 font-mono-tech text-[11px] neural-accent-text">
               Target locked:{' '}
               {openGoalIntent?.label ??
                 CURATED_GOAL_PRESETS.find((g) => g.slug === selectedGoalSlug)?.label ??
@@ -922,7 +930,7 @@ export function CheckInView({
               · {durationMin} min · {DEVICE_LABELS[device]}
             </p>
             <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#F3F1EC] sm:text-3xl leading-[1.12]">
-              Choose your <span className="text-[#34D399]">music style</span>
+              Choose your <span className="neural-accent-text">music style</span>
             </h1>
           </>
         )}
@@ -939,6 +947,7 @@ export function CheckInView({
                 if (b <= beat || !isFirstVisit) setBeat(b);
               }}
               aria-label={`Beat ${b}`}
+              style={b === beat ? { backgroundColor: 'var(--neural-primary)' } : undefined}
               className={`h-1.5 rounded-full transition-all duration-300 ${
                 b === beat
                   ? 'w-12 bg-[#34D399]'
@@ -994,7 +1003,7 @@ export function CheckInView({
       {beat === 1 && (
         <div key="beat-1" className="animate-step glass-stage w-full rounded-2xl p-5 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span className="font-mono-tech uppercase tracking-[0.14em] text-[#34D399]">
+            <span className="font-mono-tech uppercase tracking-[0.14em] neural-accent-text">
               01 / 04 · Neuro-Acoustic Profile (Calibrated Once)
             </span>
             {profile?.planTier === 'pro' ? (

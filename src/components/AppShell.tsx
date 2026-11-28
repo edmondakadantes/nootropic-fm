@@ -15,6 +15,7 @@ import {
 import type { UserProfile } from '../../shared/types';
 import type { ResolvedThemeMode } from '../lib/circadianTheme';
 import { buildShowcaseUrl } from '../lib/domainRouting';
+import type { FieldMood } from './AmbientField';
 import { NeuralFingerprintSigil } from './NeuralFingerprintPass';
 
 export type AppPrimaryTab = 'studio' | 'memory' | 'studylab';
@@ -23,6 +24,7 @@ interface AppShellProps {
   activeTab: AppPrimaryTab;
   onSelectTab: (tab: AppPrimaryTab) => void;
   onLogoClick: () => void;
+  mood?: FieldMood;
   isZenLocked: boolean;
   hasMinimizedPlayer: boolean;
   privacyStatusLabel: 'Local-Only' | 'Synced';
@@ -58,6 +60,7 @@ export function AppShell({
   activeTab,
   onSelectTab,
   onLogoClick,
+  mood = 'default',
   isZenLocked,
   hasMinimizedPlayer,
   privacyStatusLabel,
@@ -95,7 +98,7 @@ export function AppShell({
       {/* Desktop Left Sidebar Rail (collapses gracefully in Zen Focus Lock) */}
       <aside
         aria-label="Desktop Studio Rail"
-        className={`hidden lg:flex lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-white/[0.08] lg:bg-[#0B0C0E]/90 lg:backdrop-blur-xl transition-all duration-200 ${
+        className={`hidden lg:flex lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-white/[0.09] lg:bg-[#090C14]/88 lg:backdrop-blur-2xl transition-all duration-300 ${
           isZenLocked ? 'lg:w-[76px] lg:px-2.5 lg:py-4' : 'lg:w-[228px] lg:px-4 lg:py-5'
         }`}
       >
@@ -108,16 +111,21 @@ export function AppShell({
             }`}
             title="Restart Neuro-Acoustic Onboarding (Step 1)"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#131518] text-[#34D399] transition group-hover:border-white/30">
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#131518] neural-accent-text transition group-hover:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-[3px] rounded-full border border-dashed opacity-50"
+                style={{ borderColor: 'var(--neural-secondary)' }}
+              />
               <Radio className="h-4 w-4" />
             </div>
             {!isZenLocked && (
               <div className="min-w-0">
                 <div className="font-display text-[15px] font-bold leading-none tracking-tight text-[#F3F1EC]">
-                  <span className="text-[#34D399]">app.</span>nootropic
-                  <span className="text-[#34D399]">.fm</span>
+                  <span className="neural-accent-text">app.</span>nootropic
+                  <span className="neural-accent-text">.fm</span>
                 </div>
-                <div className="mt-0.5 font-mono-tech text-[9.5px] uppercase tracking-[0.15em] text-[#34D399]/85">
+                <div className="mt-0.5 font-mono-tech text-[9.5px] uppercase tracking-[0.15em] neural-accent-text opacity-90">
                   Tune your mind
                 </div>
               </div>
@@ -205,7 +213,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar (Mobile hidden in Zen Focus Lock; Desktop shows crisp status strip when unlocked) */}
         {!isZenLocked && (
-          <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0A0B0C]/90 backdrop-blur-xl">
+          <header className="sticky top-0 z-30 border-b border-white/[0.09] bg-[#07090F]/88 backdrop-blur-2xl">
             <div className="mx-auto flex h-[54px] max-w-5xl items-center justify-between gap-2 px-3 sm:px-6">
               {/* Mobile Logo (hidden lg+ because Sidebar Rail holds brand mark) */}
               <button
@@ -215,15 +223,15 @@ export function AppShell({
                 className="group flex shrink-0 items-center gap-2 text-left lg:hidden"
                 title="Restart Neuro-Acoustic Onboarding (Step 1)"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-[#131518] text-[#34D399]">
+                <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#131518] neural-accent-text shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
                   <Radio className="h-4 w-4" />
                 </div>
                 <div className="whitespace-nowrap">
                   <div className="font-display text-[13px] sm:text-sm font-bold leading-none tracking-tight text-[#F3F1EC]">
-                    <span className="text-[#34D399]">app.</span>nootropic
-                    <span className="text-[#34D399]">.fm</span>
+                    <span className="neural-accent-text">app.</span>nootropic
+                    <span className="neural-accent-text">.fm</span>
                   </div>
-                  <div className="mt-0.5 font-mono-tech text-[9px] uppercase tracking-[0.14em] text-[#34D399]/85">
+                  <div className="mt-0.5 font-mono-tech text-[9px] uppercase tracking-[0.14em] neural-accent-text opacity-90">
                     Tune your mind
                   </div>
                 </div>
@@ -231,9 +239,14 @@ export function AppShell({
 
               {/* Desktop Status Strip */}
               <div className="hidden items-center gap-2 lg:flex">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#131518] px-2.5 py-1 font-mono-tech text-[10.5px] font-medium text-[#D4D4CE]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
-                  {isDay ? 'Daylight Lab · 48 kHz' : 'Night Melatonin-Safe · 48 kHz'}
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#131518] px-2.5 py-1 font-mono-tech text-[10.5px] font-medium text-[#D4D4CE]">
+                  <span className="h-1.5 w-1.5 rounded-full neural-dot" />
+                  {isDay ? 'Daylight Quartz · 48 kHz' : 'Obsidian Studio · 48 kHz'}
+                  {mood !== 'default' && (
+                    <span className="ml-0.5 uppercase neural-accent-text">
+                      · {mood}
+                    </span>
+                  )}
                 </span>
                 <button
                   type="button"
@@ -482,7 +495,7 @@ export function AppShell({
       {!isZenLocked && (
         <nav
           aria-label="Studio Mobile Navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] bg-[#0A0B0C]/90 backdrop-blur-xl lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.09] bg-[#07090F]/88 backdrop-blur-2xl lg:hidden"
         >
           <div className="mx-auto grid max-w-md grid-cols-3 gap-1 px-2 py-1.5">
             {PRIMARY_TABS.map(({ id, label, icon: Icon }) => {

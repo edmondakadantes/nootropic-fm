@@ -65,6 +65,7 @@ import { API_BASE, api, saveStoredProfileAuth } from '../lib/api';
 import type { ConciergeVoiceOption } from '../../shared/voiceConcierge';
 import { markSilentHintShown } from '../lib/disclosureScheduler';
 import { isNativePlayStoreApp } from '../lib/platform';
+import { getNeuralPalette, type FieldMood } from './AmbientField';
 import { HugginsCheckModal } from './HugginsCheckModal';
 import { LiveEnvelopeProof } from './LiveEnvelopeProof';
 import {
@@ -211,6 +212,7 @@ interface PlayerViewProps {
   isPro?: boolean;
   stripeAvailable?: boolean;
   themeMode?: 'daylight' | 'night';
+  mood?: FieldMood;
   minimized?: boolean;
   showSessionOneSilentToast?: boolean;
   showPvtLabBadge?: boolean;
@@ -262,6 +264,7 @@ export function PlayerView({
   isPro = false,
   stripeAvailable = false,
   themeMode = 'night',
+  mood,
   minimized = false,
   showSessionOneSilentToast = false,
   showPvtLabBadge = false,
@@ -1808,8 +1811,29 @@ export function PlayerView({
     ? `${primaryStudy.authors.split(',')[0]} ${primaryStudy.year}`
     : recommendation.arm.name;
 
+  const effectiveMood: FieldMood =
+    genre === 'nootropic_trance'
+      ? 'flow'
+      : mood && mood !== 'default'
+        ? mood
+        : recommendation.customGoalSlug && /creative|alpha|divergent/i.test(recommendation.customGoalSlug)
+          ? 'creative'
+          : recommendation.targetState === 'calm_reset'
+            ? 'calm'
+            : recommendation.targetState === 'sleep_winddown'
+              ? 'sleep'
+              : recommendation.targetState === 'deep_flow'
+                ? 'flow'
+                : 'focus';
+  const neuralPalette = getNeuralPalette(effectiveMood);
+  const ringPrimary =
+    themeMode === 'daylight' ? neuralPalette.dayPrimaryHex : neuralPalette.nightPrimaryHex;
+  const ringSecondary =
+    themeMode === 'daylight' ? neuralPalette.daySecondaryHex : neuralPalette.nightSecondaryHex;
+
   return (
     <div
+      data-neural-mood={effectiveMood}
       className={
         minimized
           ? 'hidden'
@@ -1998,11 +2022,35 @@ export function PlayerView({
           {/* Centerpiece Breathing & Progress Ring */}
           <div className="flex flex-col items-center justify-center py-2 text-center space-y-3">
             <div className="relative flex h-44 w-44 items-center justify-center">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-4 rounded-full blur-2xl transition-opacity duration-500"
+                style={{
+                  background: `radial-gradient(circle, ${ringPrimary}33 0%, ${ringSecondary}18 55%, transparent 75%)`,
+                  opacity: isPlaying ? 0.9 : 0.45,
+                }}
+              />
               <svg
                 viewBox="0 0 180 180"
-                className="h-full w-full -rotate-90"
+                className="relative h-full w-full -rotate-90"
                 aria-label="Session Progress Ring"
               >
+                <defs>
+                  <linearGradient id="player-orbital-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor={ringPrimary} />
+                    <stop offset="100%" stopColor={ringSecondary} />
+                  </linearGradient>
+                </defs>
+                {/* Outer Earbuds-Pro CNC Orbital Phase Ring */}
+                <circle
+                  cx="90"
+                  cy="90"
+                  r="86"
+                  fill="none"
+                  stroke={themeMode === 'daylight' ? 'rgba(15, 23, 42, 0.10)' : 'rgba(148, 163, 184, 0.16)'}
+                  strokeWidth="1"
+                  strokeDasharray="3 6"
+                />
                 <circle
                   cx="90"
                   cy="90"
@@ -2016,7 +2064,7 @@ export function PlayerView({
                   cy="90"
                   r="78"
                   fill="none"
-                  stroke={themeMode === 'daylight' ? '#047857' : '#34D399'}
+                  stroke="url(#player-orbital-grad)"
                   strokeWidth="6"
                   strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 78}
@@ -2027,7 +2075,7 @@ export function PlayerView({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center px-3">
-                <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] text-[#34D399]">
+                <span className="font-mono-tech text-[10px] uppercase tracking-[0.14em] neural-accent-text">
                   {telemetry.hrvActive && telemetry.hrvBreathPhase
                     ? telemetry.hrvBreathPhase === 'inhale'
                       ? 'Inhale · 0.10 Hz'
