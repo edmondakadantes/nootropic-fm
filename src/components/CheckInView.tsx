@@ -1008,7 +1008,7 @@ export function CheckInView({
       {/* BEAT 1: WELCOME & NEURAL IDENTITY PROFILE (First-time visitors only) */}
       {/* ===================================================================== */}
       {beat === 1 && (
-        <div key="beat-1" className="animate-step glass-stage w-full rounded-2xl p-5 sm:p-7 space-y-5">
+        <div key="beat-1" className="animate-step glass-stage w-full rounded-2xl p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="font-mono-tech uppercase tracking-[0.14em] neural-accent-text">
               01 / 04 · Neuro-Acoustic Profile (Calibrated Once)
@@ -1030,34 +1030,34 @@ export function CheckInView({
             )}
           </div>
 
-          {/* Natural text/voice intro box */}
+          {/* Compact single-row AI/voice intro bar */}
           <div className="space-y-2">
             <div className="glow-input-wrap">
-              <div className="relative flex items-start rounded-[0.8rem] bg-[#0B0C0E]">
-                <textarea
-                  rows={2}
+              <div className="relative flex items-center rounded-[0.8rem] bg-[#0B0C0E]">
+                <input
+                  type="text"
                   value={introText}
                   onChange={(e) => handleIntroChange(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
+                    if (e.key === 'Enter') {
                       e.preventDefault();
                       handleAdvanceFromBeat1();
                     }
                   }}
-                  placeholder='Introduce yourself naturally, e.g. "I am Alex, 40 years old male, programmer" (or use buttons below)'
-                  className="w-full resize-none bg-transparent px-4 py-3.5 pr-14 text-sm text-[#F3F1EC] placeholder-[#5F605C] focus:outline-none sm:text-base"
+                  placeholder='Quick AI fill or voice: "Alex, 28, dancer"...'
+                  className="h-10 w-full bg-transparent px-3.5 pr-10 text-xs text-[#F3F1EC] placeholder-[#5F605C] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => toggleVoiceForBeat(1)}
-                  className={`absolute right-2.5 top-2.5 inline-flex h-10 w-10 items-center justify-center rounded-lg border transition-all ${
+                  className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-all ${
                     listeningBeat === 1
                       ? 'animate-pulse border-rose-400 bg-rose-500/20 text-rose-300'
                       : 'border-white/12 bg-[#141518] text-[#34D399] hover:border-emerald-400/50 hover:bg-[#191B1F]'
                   }`}
                   title="Speak your introduction"
                 >
-                  {listeningBeat === 1 ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  {listeningBeat === 1 ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </div>
