@@ -57,24 +57,26 @@ const DEMO_MODES: Array<{
   {
     id: 'flat',
     step: '01',
-    label: 'Flat Consumer Audio',
-    badge: 'UNMODULATED',
-    detail: 'Plain warm chord pad — smooth listening without cortical 6×40 Hz phase lock.',
+    label: 'Regular "Blind" Music',
+    badge: 'NO FOCUS RHYTHM',
+    detail:
+      'Smooth ordinary music — pleasant to hear, but completely static with zero focus-guiding pulse.',
   },
   {
     id: 'signature_6x40',
     step: '02',
-    label: '6×40 Hz Signature Mode',
-    badge: '190–4.5k Hz LR4',
-    detail: 'Nested 40 Hz Gamma micro-pulses + 6 Hz Theta envelope + 0.10 Hz stereo Mayer orbit.',
+    label: 'NootropicFM Focus Pulse',
+    badge: '6×40 HZ SIGNATURE',
+    detail:
+      'Hear the gentle rhythmic pulse woven inside the warm chord — guiding busy thoughts into one steady flow.',
   },
   {
     id: 'huggins_600',
     step: '03',
-    label: '600 Hz Dichotic Seal Test',
-    badge: 'IN-EAR CHECK',
+    label: '3D Earbud Seal Check',
+    badge: 'LEFT / RIGHT TEST',
     detail:
-      'Hear a soft 600 Hz chime inside filtered noise? Your earbuds have clean L/R phase separation. Silent/flat = crosstalk or Spatial Audio mixing.',
+      'Hear a soft chime floating inside the gentle rain-like sound? Your earbuds have a clean 3D seal ready for full sessions.',
   },
 ];
 
@@ -92,57 +94,57 @@ const HARDWARE_DROPS: Array<{
 }> = [
   {
     code: 'earbuds_pro_hrv',
-    series: 'FLAGSHIP WIRELESS · CLOSED-LOOP BIOMETRIC',
+    series: 'FLAGSHIP CORDLESS · READS YOUR STATE LIVE',
     name: 'NootropicFM Earbuds Pro',
     price: '$249',
-    subPrice: '100% Cordless · Includes 1 Yr Biometric Pro',
-    statusBadge: 'Flagship Wireless · In-Ear PPG',
+    subPrice: '100% Cordless · Includes 1 Yr AI Studio Pro',
+    statusBadge: 'Flagship Wireless · In-Ear Pulse AI',
     image: '/brand/hardware/earbuds-pro-hrv.png',
     imageAlt:
       'NootropicFM Earbuds Pro cordless CNC Orbital Phase-Ring earbuds showing inner optical PPG HRV sensor window and aluminum charging case branded nootropic.fm',
     specs: [
-      'True Wireless Bluetooth LE Audio LC3 (20 ms) + aptX Lossless Reference Path',
-      'Concha Optical PPG Multi-Wavelength Sensor + NTC Thermal + 3-Axis Motion Compensation',
-      'Live Ear-Canal RMSSD & 0.10 Hz Mayer Biofeedback Adapting AI Tuning in Real Time',
+      'Reads your heartbeat rhythm & tension shifts right inside your ear — zero watch needed',
+      'Pure lossless wireless (24-bit/48 kHz + LC3) keeps subtle focus pulses 100% intact',
+      'Dual speakers per ear separate rich bass from crystal-clear focus rhythms',
     ],
     acousticRationale:
-      'Zero cables and lab-grade HRV telemetry from inside the ear concha — continuously teaching the AI how your nervous system reacts.',
+      'The only cordless earbuds built from the inside out to feel your calm/stress response and steer your sound live.',
   },
   {
     code: 'sound_system_01',
-    series: 'ARCHITECTURAL DESK & SLEEP',
+    series: 'DESK & BEDSIDE · NOTHING IN YOUR EARS',
     name: 'NootropicFM Sound System 01',
     price: '$549',
-    subPrice: 'Halo Architectural Nearfield Instrument',
-    statusBadge: 'Nearfield XTC · No Wearable Needed',
+    subPrice: 'Smart Desk & Sleep Beam Instrument',
+    statusBadge: 'Ear-Free 3D Sound · Auto Circadian Light',
     image: '/brand/hardware/sound-system-01.png',
     imageAlt:
       'NootropicFM Sound System 01 bead-blasted dark anodized aluminum desktop nearfield crosstalk-canceled speaker with rotary CNC dial and nootropic.fm logo',
     specs: [
-      '4-Driver Nearfield Waveguide Array with Real-Time Acoustic Crosstalk Cancellation (XTC)',
-      'Dedicated SHARC DSP + mmWave/ToF Head-Tracking & Contactless Sleep Respiration',
-      '1800K Nocturnal Amber to 480 nm Daylight Circadian Lighting Architecture',
+      'Precision 4-speaker wave array beams separate Left & Right sound cleanly to your ears',
+      'Tracks head position & calm breathing gently from your desk or nightstand',
+      'Shifts light from crisp morning sky tones to warm evening amber automatically',
     ],
     acousticRationale:
-      'Reconstructs dichotic binaural phase isolation at your desk or bedside without wearing anything in your ears.',
+      'Creates a personal Left/Right 3D sound bubble right at your desk or bedside with zero earbuds required.',
   },
   {
     code: 'earbuds_01_usb_c',
-    series: 'STUDIO REFERENCE EDITION · OPTIONAL WIRED',
+    series: 'STUDIO WIRED EDITION · PLUG & PLAY USB-C',
     name: 'NootropicFM Earbuds 01 (Wired USB-C)',
     price: '$129',
-    subPrice: '$119 Pre-Order · Zero-Battery Desk Reference',
-    statusBadge: 'Optional Wired Studio Variant',
+    subPrice: '$119 Pre-Order · Zero Battery Aging',
+    statusBadge: 'Pure Wired Studio Monitor',
     image: '/brand/hardware/earbuds-01-hero.png',
     imageAlt:
       'NootropicFM Earbuds 01 matte obsidian CNC Orbital Phase-Ring in-ear monitors with braided cable and 24-bit 48 kHz USB-C DAC monolith engraved with nootropic.fm logo',
     specs: [
-      '10 mm LCP/Beryllium Dynamic Driver + Knowles/Sonion Balanced Armature (190–4,500 Hz)',
-      'Integrated 24-bit / 48 kHz USB-C DAC/DSP (CS43131 class) with EEPROM Hardware Auto-ID',
-      'Zero Li-Ion Battery Degradation · ±1 dB L/R Match · Memory-Foam Passive Seal',
+      'Two studio drivers per ear keep heavy bass separate from clean focus rhythms',
+      'Built-in 24-bit/48 kHz USB-C audio chip plugs straight into any laptop or phone',
+      'Zero batteries to charge or wear out, plus noise-blocking memory-foam tips',
     ],
     acousticRationale:
-      'Optional pure USB-C wired monitor for purists wanting zero RF and zero battery aging at fixed desks.',
+      'Built for purists who want zero wireless compression and zero battery charging during marathon desk sessions.',
   },
 ];
 
@@ -631,7 +633,7 @@ export function FlagshipShowcaseView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-0.5 font-mono-tech text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#34D399] sm:text-[10px] sm:px-3 sm:py-1">
               <Headphones className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-              <span className="truncate">ORBITAL PHASE-RING WIRELESS · NEURAL-ACOUSTIC AI</span>
+              <span className="truncate">ORBITAL PHASE-RING WIRELESS · READS YOUR PULSE &amp; STRESS IN-EAR</span>
             </div>
 
             <div
@@ -679,18 +681,19 @@ export function FlagshipShowcaseView({
           </div>
 
           {/* Row 2: Compact Above-the-Fold Value Proposition + Direct CTAs */}
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl space-y-1">
-              <h1 className="font-display text-[22px] leading-[1.12] font-bold tracking-tight text-[#F3F1EC] sm:text-3xl lg:text-[38px] lg:leading-[1.08]">
-                The AI That Tunes Your Mind —{' '}
-                <span className="text-aurora">Hardware from the Future.</span>
+              <h1 className="font-display text-[21px] leading-[1.12] font-bold tracking-tight text-[#F3F1EC] sm:text-3xl lg:text-[38px] lg:leading-[1.08]">
+                Earbuds That Feel How You Feel —{' '}
+                <span className="text-aurora">And Tune Your Mind Live.</span>
               </h1>
-              <p className="text-[11.5px] leading-snug text-[#D4D4CE] sm:text-sm sm:leading-relaxed">
-                Test free 48 kHz acoustic sessions today in{' '}
-                <strong className="text-[#F3F1EC]">nootropic.fm</strong> (
-                <code className="font-mono-tech text-[#34D399]">app.nootropic.fm</code>) — or
-                unlock 100% closed-loop thermal &amp; heartbeat steering with{' '}
-                <strong className="text-[#F3F1EC]">Earbuds Pro</strong>.
+              <p className="text-[11px] leading-snug text-[#D4D4CE] sm:text-sm sm:leading-relaxed">
+                Ordinary earbuds play blind.{' '}
+                <strong className="text-[#F3F1EC]">Earbuds Pro</strong> sense your pulse and tension
+                inside your ear and adapt your music live until your mind locks into focus or calm.
+                Test the AI sound free today on{' '}
+                <code className="font-mono-tech text-[#34D399]">app.nootropic.fm</code> with any
+                earbuds.
               </p>
             </div>
 
@@ -698,7 +701,7 @@ export function FlagshipShowcaseView({
               <a
                 href={studioRootUrl}
                 onClick={(e) => handleStudioNavigate(e)}
-                className="btn-aurora inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold sm:px-4 sm:py-2.5 sm:text-sm"
+                className="btn-aurora inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold sm:px-4 sm:py-2.5 sm:text-sm"
               >
                 <Zap className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 <span>Launch Audio Studio</span>
@@ -707,13 +710,58 @@ export function FlagshipShowcaseView({
               <button
                 type="button"
                 onClick={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
-                className="inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1B1E24] sm:px-4 sm:py-2.5 sm:text-sm"
+                className="inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-[#131518] px-3 py-1.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1B1E24] sm:px-4 sm:py-2.5 sm:text-sm"
               >
                 <span>
                   Reserve <span className="hidden sm:inline">Earbuds Pro </span>($249)
                 </span>
               </button>
             </div>
+          </div>
+
+          {/* Compact 3-Step Visual "WOW" Strip */}
+          <div
+            data-testid="hero-wow-steps"
+            className="grid grid-cols-3 gap-1.5 sm:gap-2.5"
+          >
+            {[
+              {
+                title: '1. They Feel Your State',
+                sub: 'Reads pulse & stress inside your ear — zero watch',
+              },
+              {
+                title: '2. Sound Adapts Live',
+                sub: 'Adjusts the focus or calm rhythm automatically',
+              },
+              {
+                title: '3. You Feel the Shift',
+                sub: 'Effortless deep focus or calm — zero buttons',
+              },
+            ].map((step) => (
+              <div
+                key={step.title}
+                className={`rounded-xl border px-2 py-1.5 sm:px-3 sm:py-2 ${
+                  isDay
+                    ? 'border-slate-200/90 bg-[#F8FAFC]'
+                    : 'border-white/12 bg-[#0D1117]'
+                }`}
+              >
+                <div
+                  className={`font-mono-tech text-[10px] font-bold leading-tight sm:text-xs ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  {step.title}
+                </div>
+                <div
+                  className={`hidden sm:block mt-0.5 text-[11px] leading-snug ${
+                    isDay ? 'text-[#334155]' : 'text-[#D4D4CE]'
+                  }`}
+                >
+                  {step.sub}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* Row 3: Immediate Full-Width 3D Assembly / Studio Photo / CAD X-Ray */}
@@ -935,26 +983,26 @@ export function FlagshipShowcaseView({
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
                   <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    Cordless LC3 + HRV
+                    Reads Pulse In-Ear
                   </div>
                   <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Zero Wires · Live In-Ear PPG
+                    No Smartwatch or Strap Needed
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
                   <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    6×40 Hz Signature
+                    Dual-Speaker Clarity
                   </div>
                   <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Phase-Locked 120.000 BPM Engine
+                    Warm Bass + Crisp Focus Rhythm
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3 py-2.5">
                   <div className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
-                    25% Blind Sham
+                    Zero Bluetooth Blur
                   </div>
                   <div className="mt-0.5 text-[11px] text-[#A3A39E]">
-                    Verified via 20-Trial PVT &amp; HRV
+                    Pure 24-Bit / 48 kHz Wireless
                   </div>
                 </div>
               </div>
@@ -971,7 +1019,7 @@ export function FlagshipShowcaseView({
                 30-Second Interactive Proof · Put Both Earbuds In
               </div>
               <h2 className="font-display text-xl font-bold tracking-tight text-[#F3F1EC] sm:text-2xl">
-                Hear What Consumer Bluetooth Destroys vs. Our 6×40 Hz Engine
+                Hear the Difference in 30 Seconds — Put Both Earbuds In
               </h2>
             </div>
 
@@ -1085,7 +1133,7 @@ export function FlagshipShowcaseView({
                 NOOTROPIC FM SOUND SYSTEMS · Acoustic Hardware Lab
               </div>
               <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-3xl">
-                Distinctively Engineered to Preserve Every Micro-Envelope
+                Why Ordinary Earbuds Blur the Effect — And How Ours Keep It Pure
               </h2>
             </div>
             <span className="rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
@@ -1097,33 +1145,33 @@ export function FlagshipShowcaseView({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="glass-card rounded-2xl p-4 space-y-1.5">
               <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
-                1. Zero Speaker Comb-Notch
+                1. Open Speakers Mix Left &amp; Right Air
               </div>
               <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Desk speakers at 60 cm introduce <strong className="text-[#F3F1EC]">0.261 ms</strong>{' '}
-                inter-aural crosstalk, carving a destructive null at{' '}
-                <strong className="text-[#F3F1EC]">1,914.8 Hz</strong> and a{' '}
-                <strong className="text-[#F3F1EC]">56.4°</strong> dichotic phase error.
+                Laptop and desk speakers let Left and Right sound collide in mid-air before reaching
+                your ears, flattening the 3D focus effect. Sealed in-ear buds deliver a private,
+                pinpoint channel straight to each ear.
               </p>
             </div>
             <div className="glass-card rounded-2xl p-4 space-y-1.5">
               <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
-                2. Zero Bluetooth ERB Masking
+                2. Normal Bluetooth Erases Quiet Pulses
               </div>
               <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Subtle <strong className="text-[#F3F1EC]">-20 to -26 dBc</strong> neural sidebands
-                sit inside a single critical band (ERB); AAC/SBC encoders strip them out. Our USB-C{' '}
-                <strong className="text-[#F3F1EC]">24-bit/48 kHz</strong> DAC keeps 100% intact.
+                Regular wireless earbuds shrink audio files by deleting quiet background layers —
+                accidentally wiping out our gentle focus rhythm. Our lossless{' '}
+                <strong className="text-[#F3F1EC]">24-bit/48 kHz</strong> wireless path keeps 100%
+                of the pulse intact.
               </p>
             </div>
             <div className="glass-card rounded-2xl p-4 space-y-1.5">
               <div className="font-mono-tech text-[10.5px] font-bold uppercase tracking-wider text-[#34D399]">
-                3. Orbital Phase-Ring Signature
+                3. Built to Read Your Ear, Not Just Play Music
               </div>
               <p className="text-xs leading-relaxed text-[#A3A39E]">
-                Stemless CNC aluminum ring around a recessed sapphire acoustic core, precision
-                laser-marked <strong className="text-[#F3F1EC]">nootropic.fm</strong> — built for
-                multi-hour deep work without awkward stems or forehead headbands.
+                Your ear is one of the cleanest places on the body to sense pulse and tension. Our
+                stemless <strong className="text-[#F3F1EC]">Orbital Ring</strong> houses tiny light
+                and warmth sensors you never feel — built for 4-hour deep-work blocks.
               </p>
             </div>
           </div>

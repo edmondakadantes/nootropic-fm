@@ -537,6 +537,15 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
       5000,
       'Above-the-fold 3D Exploded video stage'
     );
+    const wowStripText = await evalJs(
+      `document.querySelector('[data-testid="hero-wow-steps"]')?.innerText || ''`
+    );
+    assert.ok(
+      wowStripText.includes('They Feel Your State') &&
+        wowStripText.includes('Sound Adapts Live') &&
+        wowStripText.includes('You Feel the Shift'),
+      `Expected plain-English 3-step WOW strip in hero, got: ${wowStripText}`
+    );
 
     // Audit Night Mode contrast
     await evalJs(`document.querySelector('button[aria-label="Night Mode"]').click()`);

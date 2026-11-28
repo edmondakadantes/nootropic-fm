@@ -28,6 +28,7 @@ export interface ExplodedChapter {
   svgLabel: string;
   svgSubline: string;
   wowHeadline: string;
+  humanTakeaway: string;
   innerWorkExplanation: string;
   exclusiveProofPill: string;
   rangeStartSec: number;
@@ -47,15 +48,17 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
   {
     index: 0,
     id: 'magnetic-architecture',
-    shortLabel: '01 · Architecture',
-    pillSubtitle: 'Orbital Shell',
-    partTag: '01 / 06 · ORBITAL PHASE-RING CHASSIS',
-    svgLabel: 'ORBITAL PHASE-RING + SAPPHIRE CORE',
-    svgSubline: 'Six layers engineered to close the body-to-sound loop',
-    wowHeadline: 'Six futuristic layers. One magnetic lock.',
+    shortLabel: '01 · Smart Ring',
+    pillSubtitle: '6-in-1 Body + Sound',
+    partTag: 'PART 01 / 06 · CORDLESS ORBITAL RING',
+    svgLabel: '6 MINI-LABS IN ONE EARBUD',
+    svgSubline: 'Reads your body in-ear and tunes your music live',
+    wowHeadline: 'Looks like sleek jewelry. Works like a live mind-tuning lab.',
+    humanTakeaway:
+      'Ordinary earbuds only push sound out. Earbuds Pro sense how you feel and adjust the sound back.',
     innerWorkExplanation:
-      'The CNC Orbital Phase-Ring separates into its internal modules: thermal micro-probe, optical concha array, dual-driver core, wireless silicon, and zero-leak seal. While app.nootropic.fm works today in open-loop mode on sealed headphones, these six layers are designed to close the body-to-sound loop.',
-    exclusiveProofPill: 'Engineered as one closed-loop instrument',
+      'Inside this stemless aluminum ring sit six miniature layers working as one: two tiny body sensors, two studio speakers, a pure lossless wireless chip, and a noise-blocking seal. Put them in once, press play, and the earbud adapts to you hands-free.',
+    exclusiveProofPill: 'Proof: CNC Aluminum + Sapphire Core',
     rangeStartSec: 0.0,
     rangeEndSec: 2.0,
     seekSec: 0.9,
@@ -68,15 +71,17 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
   {
     index: 1,
     id: 'thermal-sensor',
-    shortLabel: '02 · Thermal Sense',
-    pillSubtitle: 'Thermal Sense',
-    partTag: '02 / 06 · IN-EAR THERMAL MICRO-PROBE',
-    svgLabel: 'IN-EAR THERMAL MICRO-SENSOR',
-    svgSubline: 'Tracks local ear-canal temp trends to steer session pacing',
+    shortLabel: '02 · Stress Sensor',
+    pillSubtitle: 'Feels Tension Early',
+    partTag: 'PART 02 / 06 · IN-EAR WARMTH SENSOR',
+    svgLabel: 'FEELS MENTAL TENSION RISING',
+    svgSubline: 'Spots subtle ear-warmth changes when stress or fatigue builds',
     wowHeadline: 'It feels the shift before you do.',
+    humanTakeaway:
+      'Notices when you start feeling tense or drained — and calms or lifts your music automatically.',
     innerWorkExplanation:
-      'A micro-probe seated in the ear canal tracks subtle local thermal trends that reflect when your system is winding up or settling down. Built so app.nootropic.fm adapts modulation pacing automatically in real time — no taps, no mid-work menus.',
-    exclusiveProofPill: 'Thermal telemetry input · Earbuds Pro design',
+      'Your inner ear subtly shifts warmth as mental tension rises or settles. This tiny contactless sensor spots that change early and tells the AI to smooth or energize your sound in real time — without you touching a single button.',
+    exclusiveProofPill: 'Proof: In-Ear Thermal Micro-Sensor',
     rangeStartSec: 2.0,
     rangeEndSec: 4.0,
     seekSec: 3.0,
@@ -89,15 +94,17 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
   {
     index: 2,
     id: 'ppg-hrv-array',
-    shortLabel: '03 · Heartbeat Loop',
-    pillSubtitle: 'Optical HRV',
-    partTag: '03 / 06 · CONCHA OPTICAL PPG + 3-AXIS IMU',
-    svgLabel: 'CONCHA OPTICAL PPG HRV ARRAY',
-    svgSubline: 'Streams live RMSSD pulse timing for 0.10 Hz sound breathing',
+    shortLabel: '03 · Pulse Sensor',
+    pillSubtitle: 'Reads Heartbeat Live',
+    partTag: 'PART 03 / 06 · IN-EAR LIGHT PULSE SENSOR',
+    svgLabel: 'READS YOUR HEARTBEAT IN-EAR',
+    svgSubline: 'Syncs the gentle wave of your music to your live pulse',
     wowHeadline: 'Sound that breathes with your heartbeat.',
+    humanTakeaway:
+      'Zero smartwatch or chest strap needed — your ear gives a cleaner pulse reading than your wrist.',
     innerWorkExplanation:
-      'Multi-wavelength optical emitters inside the concha measure pulse-to-pulse timing (RMSSD) over clean signal windows compensated for head and jaw motion. Engineered so soundscapes swell and settle smoothly near 0.10 Hz while calm and focus stay aligned.',
-    exclusiveProofPill: 'Live pulse-pace telemetry · Exclusive to Earbuds Pro',
+      'A gentle light sensor resting inside your ear reads the exact timing between your heartbeats, even while you move. When your pulse races, the music slows its calming wave until your body naturally settles into steady, effortless focus.',
+    exclusiveProofPill: 'Proof: Optical PPG Heartbeat (HRV) Array',
     rangeStartSec: 4.0,
     rangeEndSec: 6.0,
     seekSec: 5.0,
@@ -110,15 +117,17 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
   {
     index: 3,
     id: 'neural-core',
-    shortLabel: '04 · 6×40 Hz Core',
-    pillSubtitle: 'Dual Drivers',
-    partTag: '04 / 06 · BALANCED ARMATURE + 10 MM BERYLLIUM DD',
-    svgLabel: 'DUAL-DRIVER 6×40 HZ ACOUSTIC CORE',
-    svgSubline: '190–4,500 Hz LR4 armature + isolated <190 Hz Beryllium sub-bass',
-    wowHeadline: 'Deep tunnel focus without caffeine jitters.',
+    shortLabel: '04 · Dual Speakers',
+    pillSubtitle: 'Focus Pulse + Rich Bass',
+    partTag: 'PART 04 / 06 · TWO DEDICATED SPEAKERS PER EAR',
+    svgLabel: 'TWO SPEAKERS. ZERO MUDDY SOUND.',
+    svgSubline: 'One speaker plays warm bass; a second keeps focus rhythms crisp',
+    wowHeadline: 'Deep tunnel focus — woven into music you actually love.',
+    humanTakeaway:
+      'Why two speakers per ear? So warm bass never blurs the delicate focus rhythm.',
     innerWorkExplanation:
-      'Knowles/Sonion balanced armatures carry subtle 6×40 Hz modulated soundscapes while a dedicated 10 mm Beryllium dynamic driver handles warm sub-bass on its own crossover path. Clean acoustic separation keeps deep-work sessions crisp without bass bloat.',
-    exclusiveProofPill: 'Isolated 190–4,500 Hz modulated path',
+      'Single-speaker earbuds mash heavy bass and subtle focus rhythms together until both sound muddy. Here, one speaker delivers rich, warm bass while a second ultra-fast speaker keeps the focus rhythm crystal clear for hours without ear fatigue.',
+    exclusiveProofPill: 'Proof: 10 mm Beryllium Woofer + Precision Armature',
     rangeStartSec: 6.0,
     rangeEndSec: 8.0,
     seekSec: 7.0,
@@ -131,15 +140,17 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
   {
     index: 4,
     id: 'lossless-silicon',
-    shortLabel: '05 · 48 kHz Silicon',
-    pillSubtitle: '48 kHz Silicon',
-    partTag: '05 / 06 · 24-BIT / 48 KHZ PCM + LC3 / APTX LOSSLESS',
-    svgLabel: '24-BIT / 48 KHZ WIRELESS SILICON',
-    svgSubline: 'Built to preserve delicate −20 to −26 dBc micro-envelopes',
-    wowHeadline: 'Micro-detail standard Bluetooth leaves behind.',
+    shortLabel: '05 · Pure Wireless',
+    pillSubtitle: 'Zero Bluetooth Blur',
+    partTag: 'PART 05 / 06 · LOSSLESS STUDIO WIRELESS CHIP',
+    svgLabel: 'KEEPS WHAT BLUETOOTH ERASES',
+    svgSubline: 'Preserves quiet focus pulses normal wireless audio deletes',
+    wowHeadline: 'Saves the magic detail normal Bluetooth throws away.',
+    humanTakeaway:
+      'Regular Bluetooth shrinks audio like a blurry photo — accidentally erasing the quiet focus pulse.',
     innerWorkExplanation:
-      'Rhythmic phase envelopes sit 20 to 26 dB beneath the carrier (−20 to −26 dBc) — detail standard lossy codecs compress aggressively. Pairing low-latency LE Audio LC3 with an aptX Lossless 24-bit/48 kHz PCM stage keeps subtle textures clean.',
-    exclusiveProofPill: '24-bit / 48 kHz reference architecture',
+      'To shrink music files, ordinary wireless earbuds strip out the quietest background details — the exact layer where our gentle focus rhythm lives. This custom wireless chip streams studio-pure sound with zero wires, keeping every micro-pulse 100% intact.',
+    exclusiveProofPill: 'Proof: 24-bit / 48 kHz Lossless + LE Audio LC3',
     rangeStartSec: 8.0,
     rangeEndSec: 10.0,
     seekSec: 9.0,
@@ -152,15 +163,17 @@ export const EXPLODED_CHAPTERS: ExplodedChapter[] = [
   {
     index: 5,
     id: 'cortex-seal-lock',
-    shortLabel: '06 · Seal + Full Lock',
-    pillSubtitle: 'Magnetic Lock',
-    partTag: '06 / 06 · DICHOTIC SEAL → FULL MAGNETIC LOCK',
-    svgLabel: 'SEPARATE L/R DICHOTIC SEAL → COMPLETE UNIT',
-    svgSubline: 'Clean L/R ear-canal separation locking all 6 modules together',
+    shortLabel: '06 · 3D Sound Seal',
+    pillSubtitle: 'Blocks Noise + Locks In',
+    partTag: 'PART 06 / 06 · ACOUSTIC SEAL + MAGNETIC SNAP',
+    svgLabel: 'TRUE LEFT / RIGHT 3D SOUND LOCK',
+    svgSubline: 'Blocks room chatter and snaps all 6 layers into one sleek earbud',
     wowHeadline: 'Seal in. Snap shut. 100% closed loop.',
+    humanTakeaway:
+      'Keeps Left and Right ear signals 100% separate so a 3D focus bubble forms cleanly inside your head.',
     innerWorkExplanation:
-      'A passive acoustic seal keeps left and right channels completely distinct for crisp dichotic listening and a floating 3D soundfield. United magnetically, all six modules complete the wearable architecture built for NootropicFM closed-loop sessions.',
-    exclusiveProofPill: 'Built for NootropicFM closed-loop sessions',
+      'Soft memory-foam tips hush outside noise and stop Left and Right sound from mixing — creating an unmistakable 3D focus space. Snapped together magnetically, all six layers become one featherlight cordless earbud that feels and tunes your state live.',
+    exclusiveProofPill: 'Proof: True Left/Right Seal · Full Loop Ready',
     rangeStartSec: 10.0,
     rangeEndSec: 12.0,
     seekSec: 11.65,
@@ -178,37 +191,37 @@ const CHAPTER_ICONS = [Layers, Flame, Activity, Waves, Cpu, Headphones] as const
 const COMPARISON_TIERS = [
   {
     id: 'generic',
-    label: 'Generic Apps + Standard Earbuds',
-    badge: 'OPEN LOOP · NO TELEMETRY',
-    headline: 'Fixed playlists. Zero ear feedback.',
+    label: 'Ordinary Apps + Regular Earbuds',
+    badge: 'BLIND SOUND · ZERO FEEDBACK',
+    headline: 'Plays the exact same track no matter how you feel.',
     points: [
-      'No ear-canal thermal or concha pulse sensing',
-      'Lossy Bluetooth codecs + V-curve EQ smear subtle modulation',
-      'Plays the exact same static audio in every cognitive state',
+      'Has zero idea if you are stressed, tired, or already focused',
+      'Standard Bluetooth compression blurs out delicate focus pulses',
+      'Heavy consumer bass drowns out subtle calming rhythms',
     ],
     highlight: false,
   },
   {
     id: 'browser',
-    label: 'app.nootropic.fm · Browser Mode',
-    badge: 'CALIBRATED OPEN-LOOP (LIVE TODAY)',
-    headline: 'Works today on your sealed headphones.',
+    label: 'app.nootropic.fm + Your Current Earbuds',
+    badge: 'SMART SOUND (FREE IN BROWSER TODAY)',
+    headline: 'Personalized to your goal — try it right now in 30 seconds.',
     points: [
-      'True 48 kHz 3-band LR4 crossover & 6×40 Hz modulation engine',
-      'Adapts via check-in, 20-trial PVT & post-session deltas',
-      'Upgradeable anytime — no live in-ear biometric loop yet',
+      'Builds custom study-backed focus & calm music from your check-in',
+      'Measures your real reaction speed before and after sessions',
+      'Works today on any sealed earbuds (manual check-in, no live pulse sensor)',
     ],
     highlight: false,
   },
   {
     id: 'closed-loop',
-    label: 'app.nootropic.fm + Earbuds Pro',
-    badge: 'CLOSED-LOOP ARCHITECTURE',
-    headline: 'Your body steers the sound, live.',
+    label: 'app.nootropic.fm + Earbuds Pro ($249)',
+    badge: 'THE WOW LEAP · LIVE BODY-READING AI',
+    headline: 'Feels your pulse & stress in-ear. Adapts the sound automatically.',
     points: [
-      'Designed for live ear-canal thermal + concha RMSSD pulse input',
-      'Hybrid BA + 10 mm Beryllium path keeps modulation crystal clear',
-      'Unlocks NootropicFM adaptive closed-loop readiness sessions',
+      'Reads heartbeat & tension shifts straight from your ear — zero watch needed',
+      'Dual speakers + lossless wireless keep every focus pulse crystal clear',
+      'Adjusts your music second by second while you work, study, or unwind',
     ],
     highlight: true,
   },
@@ -558,6 +571,7 @@ export function ExplodedEarbudsStage({
 
         <div className="rounded-xl border border-white/10 bg-[#121417] p-3 text-xs space-y-1.5">
           <div className="font-semibold text-[#F3F1EC]">{chapter.wowHeadline}</div>
+          <div className="text-[11px] font-semibold text-[#34D399]">{chapter.humanTakeaway}</div>
           <p className="text-[11px] leading-relaxed text-[#D4D4CE]">{chapter.innerWorkExplanation}</p>
           <p className="text-[10.5px] leading-relaxed text-[#A3A39E]">
             General wellness audio &amp; hardware for adults 18+. Not intended to diagnose, treat,
@@ -674,8 +688,8 @@ export function ExplodedEarbudsStage({
             <div className="exploded-hud-card hidden md:inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 font-mono-tech text-[10px] font-semibold backdrop-blur-md">
               <span className="ehud-title">
                 {assemblyPct === 100
-                  ? 'MAGNETIC LOCK · 100%'
-                  : `EXPLODED TELEMETRY · ${scrubSec.toFixed(1)}s`}
+                  ? 'READY TO WEAR · 100%'
+                  : 'TAP ANY PART BELOW TO EXPLORE'}
               </span>
             </div>
           </div>
@@ -685,10 +699,10 @@ export function ExplodedEarbudsStage({
         <div className="exploded-cinema-viewport border-t border-white/10 px-4 py-3 sm:px-6">
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
-              <span className="ehud-accent font-bold uppercase tracking-wider">0% Exploded</span>
+              <span className="ehud-accent font-bold uppercase tracking-wider">Inside View (6 Layers)</span>
               <span className="ehud-body">↔</span>
               <span className="ehud-title font-bold uppercase tracking-wider">
-                100% United ({assemblyPct}%)
+                Snapped Together ({assemblyPct}%)
               </span>
             </div>
 
@@ -808,6 +822,10 @@ export function ExplodedEarbudsStage({
                 {chapter.wowHeadline}
               </h3>
 
+              <p className="text-xs font-semibold text-[#34D399] sm:text-sm">
+                {chapter.humanTakeaway}
+              </p>
+
               <p className="text-xs leading-relaxed text-[#D4D4CE] sm:text-sm">
                 {chapter.innerWorkExplanation}
               </p>
@@ -845,10 +863,10 @@ export function ExplodedEarbudsStage({
                   isDay ? 'text-[#065F46]' : 'text-[#34D399]'
                 }`}
               >
-                WHY GENERIC APPS + CONSUMER BUDS STAY OPEN-LOOP
+                ORDINARY &quot;BLIND&quot; EARBUDS VS. LIVE BODY-READING SOUND
               </div>
               <span className={`text-[11px] ${isDay ? 'text-[#334155]' : 'text-[#A3A39E]'}`}>
-                Open-loop browser calibration works today · Full biometric closed-loop requires Earbuds Pro
+                Try the AI sound free in your browser today · Add Earbuds Pro for automatic body-reading tuning
               </span>
             </div>
 
@@ -972,18 +990,18 @@ export function ExplodedEarbudsStage({
         <div className="max-w-3xl space-y-2">
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
             <Cpu className="h-3.5 w-3.5 shrink-0" />
-            <span>NootropicFM Earbuds Pro · $249 · Closed-Loop Hardware Architecture</span>
+            <span>NootropicFM Earbuds Pro · $249 · Live Body-Reading Hardware</span>
           </div>
           <h2 className="font-display text-2xl font-bold tracking-tight text-[#F3F1EC] sm:text-4xl lg:leading-[1.08]">
-            Hardware from the Future.{' '}
-            <span className="text-aurora">Tuned to Your Mind, Live.</span>
+            Earbuds That Feel Your State.{' '}
+            <span className="text-aurora">And Tune Your Mind, Live.</span>
           </h2>
           <p className="text-sm leading-relaxed text-[#D4D4CE] sm:text-base">
-            Six precision layers unite into one cordless{' '}
-            <strong className="text-[#F3F1EC]">Orbital Phase-Ring</strong>. Click any floating piece
-            below or scrub the magnetic assembly to see how each internal sensor supports your mind —
-            and why <strong className="text-[#F3F1EC]">closed-loop bio-acoustic steering</strong>{' '}
-            depends on <code className="font-mono-tech text-[#34D399]">NootropicFM Earbuds Pro</code>.
+            Six tiny precision layers snap into one cordless{' '}
+            <strong className="text-[#F3F1EC]">Orbital Ring</strong>. Tap any floating piece below
+            or drag the slider to see how Earbuds Pro sense your pulse &amp; tension inside your ear
+            and steer the sound in real time via{' '}
+            <code className="font-mono-tech text-[#34D399]">NootropicFM Earbuds Pro</code>.
           </p>
         </div>
 

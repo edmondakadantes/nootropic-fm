@@ -34,30 +34,30 @@ const HARDWARE_LINEUP: Array<{
 }> = [
   {
     code: 'earbuds_pro_hrv',
-    series: 'FLAGSHIP WIRELESS · CLOSED-LOOP BIOMETRIC',
-    name: 'NootropicFM Earbuds Pro (Wireless In-Ear HRV)',
+    series: 'FLAGSHIP CORDLESS · READS YOUR STATE LIVE',
+    name: 'NootropicFM Earbuds Pro (Wireless In-Ear Pulse AI)',
     badge: 'Flagship Cordless · Priority',
-    specLine: '100% Wireless LC3/Lossless · Concha Optical PPG · Live RMSSD Biofeedback',
+    specLine: '100% Cordless Lossless · In-Ear Pulse & Stress Sensors · Dual Drivers',
     description:
-      'Cordless Orbital Phase-Ring earbuds that stream real-time heart-rate variability directly from your ear canal so our AI adapts modulation Hz to your nervous system.',
+      'Cordless Orbital Ring earbuds that read your heartbeat timing and tension shifts directly inside your ear so the AI adapts your focus and calm music live.',
   },
   {
     code: 'sound_system_01',
-    series: 'ARCHITECTURAL AUDIO',
+    series: 'DESK & BEDSIDE · EAR-FREE',
     name: 'NootropicFM Sound System 01',
     badge: 'Desk & Sleep Concept',
-    specLine: 'Nearfield Crosstalk-Canceled Array · Warm Circadian Amber/Daylight Optics',
+    specLine: 'Precision Left/Right Wave Array · Automatic Daylight-to-Amber Lighting',
     description:
-      'Precision desk and bedside acoustic instrument pairing phase-aligned nearfield drivers with automatic Daylight & Nocturnal circadian calibration.',
+      'Desk and bedside instrument that projects clean Left and Right sound straight to your ears without wearing headphones.',
   },
   {
     code: 'earbuds_01_usb_c',
-    series: 'OPTIONAL WIRED EDITION · REFERENCE IEM',
+    series: 'PURE WIRED EDITION · PLUG & PLAY USB-C',
     name: 'NootropicFM Earbuds 01 (Wired USB-C)',
     badge: 'Zero-Battery Studio Option',
-    specLine: '24-bit / 48 kHz Integrated DAC · 0.0° Phase Smear · Memory-Seal Tips',
+    specLine: '24-bit / 48 kHz Studio USB-C Chip · Dual Speakers · Noise-Blocking Tips',
     description:
-      'Optional USB-C wired monitor with zero Bluetooth compression and zero battery wear for dedicated fixed-desk sessions.',
+      'Wired USB-C studio earbuds with zero wireless compression and zero battery charging for long fixed-desk deep-work sessions.',
   },
 ];
 
@@ -128,7 +128,7 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
               NootropicFM Sound Systems · Acoustic Hardware Lab
             </div>
             <h2 className="font-display text-xl font-semibold tracking-tight text-[#F3F1EC] sm:text-2xl">
-              Why NootropicFM Is Engineered Exclusively for In-Ear Buds
+              Why In-Ear Buds Unlock the Full Effect — And What Earbuds Pro Adds
             </h2>
           </div>
           <button
@@ -141,36 +141,36 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
           </button>
         </div>
 
-        {/* 3 Laws of In-Ear Entrainment */}
+        {/* 3 Plain-English Laws of In-Ear Tuning */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-1.5">
             <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
               <Headphones className="h-3.5 w-3.5" />
-              1. Zero Crosstalk
+              1. Pure Left &amp; Right Channels
             </div>
             <p className="text-[11px] leading-relaxed text-[#A3A39E]">
-              Laptop &amp; room speakers leak Left into Right (~0.3 ms delay), canceling brainstem
-              dichotic phase-locking and stereo spatial orbits.
+              Open laptop speakers mix Left and Right sound together in the room, flattening the 3D
+              focus field. In-ear buds keep each ear cleanly separated.
             </p>
           </div>
           <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-1.5">
             <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
               <Waves className="h-3.5 w-3.5" />
-              2. Sealed Ear Canal
+              2. Quiet, Sealed Focus Bubble
             </div>
             <p className="text-[11px] leading-relaxed text-[#A3A39E]">
-              Silicone or foam eartips create a sealed pressure chamber, coupling 6×40 Hz sub-harmonics
-              directly to the tympanic membrane.
+              A snug silicone or foam tip blocks chatter and seals tiny focus pulses comfortably — no
+              loud volume needed.
             </p>
           </div>
           <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-1.5">
             <div className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#34D399]">
               <Cpu className="h-3.5 w-3.5" />
-              3. Pure Unmasked Signal
+              3. Live Pulse &amp; Stress Sensing
             </div>
             <p className="text-[11px] leading-relaxed text-[#A3A39E]">
-              Mass-market Bluetooth buds apply V-curve bass EQ &amp; lossy psychoacoustic masking that
-              smears subtle -20 dB neural envelopes.
+              Earbuds Pro avoid blurry Bluetooth compression and add tiny in-ear sensors that steer
+              the sound to your live pulse and tension.
             </p>
           </div>
         </div>
