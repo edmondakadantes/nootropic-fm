@@ -838,7 +838,7 @@ test('Headless Edge: Daylight/Night segmented switch, persistence across reload,
 
     // FlagshipShowcaseView (?surface=showcase) in Daylight Mode (Photo + CAD X-Ray Blueprint) at 1440px & 375px
     await sendCdp('Page.navigate', { url: `http://127.0.0.1:${port}/?surface=showcase` });
-    await waitUntil(`Boolean(document.querySelector('[aria-label*="Acoustic"]')) || Boolean(document.body.innerText.includes('NootropicFM Earbuds'))`, 6000, 'Daylight FlagshipShowcaseView');
+    await waitUntil(`Boolean(document.querySelector('[aria-label*="Acoustic"]')) || Boolean(document.body?.innerText?.includes('NootropicFM Earbuds'))`, 6000, 'Daylight FlagshipShowcaseView');
     await assertContrastClean('Daylight FlagshipShowcaseView 1440px');
     await assertDaylightLayoutAndSurfaces('Daylight FlagshipShowcaseView 1440px', 1440);
     await saveDaylightShot('daylight_showcase_1440.png');

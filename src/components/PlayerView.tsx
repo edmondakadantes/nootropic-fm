@@ -512,6 +512,12 @@ export function PlayerView({
   voiceGuideEnabledRef.current = voiceGuideEnabled;
   const voiceIntroSentRef = useRef<boolean>(false);
   const voiceOutroSentRef = useRef<boolean>(false);
+  const mountedRef = useRef<boolean>(true);
+  const isPlayingRef = useRef<boolean>(isPlaying);
+  isPlayingRef.current = isPlaying;
+  const voiceCueReqIdRef = useRef<number>(0);
+  const voiceSpeakingRef = useRef<boolean>(voiceSpeaking);
+  voiceSpeakingRef.current = voiceSpeaking;
   const genreRef = useRef<ResolvedGenre>(genre);
   genreRef.current = genre;
   const profileNameRef = useRef<string | null>(profile?.displayName ?? null);
@@ -552,11 +558,27 @@ export function PlayerView({
     };
   }, []);
 
+  const cancelPendingAndActiveVoice = (fadeSec = 0.12) => {
+    voiceCueReqIdRef.current++;
+    engineRef.current?.stopVoiceConcierge(fadeSec);
+    setVoiceSpeaking(false);
+    voiceSpeakingRef.current = false;
+  };
+
   const triggerSessionVoiceCue = (
     cueType: 'intro_full' | 'intro_short' | 'outro_landing',
     immediatePreview = false
   ) => {
-    if (!voiceGuideEnabledRef.current || layerMonitorRef.current === 'science_only') return;
+    if (
+      !mountedRef.current ||
+      !isPlayingRef.current ||
+      !engineRef.current?.isActivelyRunning() ||
+      !voiceGuideEnabledRef.current ||
+      layerMonitorRef.current === 'science_only'
+    ) {
+      return;
+    }
+    const reqId = ++voiceCueReqIdRef.current;
     if (cueType !== 'outro_landing' && !immediatePreview) {
       engineRef.current?.primeVoiceIntroHold();
     }
@@ -577,6 +599,10 @@ export function PlayerView({
       })
       .then(async (res) => {
         if (
+          reqId !== voiceCueReqIdRef.current ||
+          !mountedRef.current ||
+          !isPlayingRef.current ||
+          !engineRef.current?.isActivelyRunning() ||
           !res ||
           !res.available ||
           !res.greetingUrl ||
@@ -602,7 +628,7 @@ export function PlayerView({
             cueType === 'outro_landing' || immediatePreview ? 0 : SESSION_INTRO_VOICE_DELAY_MS,
           initialDelayMs: cueType === 'outro_landing' ? 220 : immediatePreview ? 380 : 450,
         });
-        if (!started) {
+        if (!started || reqId !== voiceCueReqIdRef.current) {
           engineRef.current?.releaseVoiceIntroHold();
         }
       })
@@ -684,6 +710,7 @@ export function PlayerView({
   // Start instant audio + 2-Speed custom vibe resolution / crossfade
   useEffect(() => {
     let mounted = true;
+    mountedRef.current = true;
     switchedAwayRef.current = false;
     milestonesSentRef.current = new Set();
     endedByUserRef.current = false;
@@ -691,15 +718,23 @@ export function PlayerView({
       if (!mounted) return;
       setAudioInterrupted(interrupted);
       if (interrupted) {
+        isPlayingRef.current = false;
         setIsPlaying(false);
+        cancelPendingAndActiveVoice(0.08);
+        if (elapsedRef.current < 4 && !voiceSpeakingRef.current) {
+          voiceIntroSentRef.current = false;
+        }
         return;
       }
+      isPlayingRef.current = true;
       setIsPlaying(true);
       setAudioStarted(true);
       if (
         !voiceIntroSentRef.current &&
+        engineRef.current?.isActivelyRunning() &&
         carrierModeRef.current !== 'pure_stimulus' &&
-        voiceGuideEnabledRef.current
+        voiceGuideEnabledRef.current &&
+        layerMonitorRef.current !== 'science_only'
       ) {
         voiceIntroSentRef.current = true;
         triggerVoiceCueRef.current(consumeDailyVoiceIntroType());
@@ -795,18 +830,21 @@ export function PlayerView({
         if (engineRef.current) {
           setTelemetry(engineRef.current.updateElapsed(0));
         }
-        const blockedAtStart = Boolean(engineRef.current?.isAudioInterrupted());
+        const activelyRunning = Boolean(engineRef.current?.isActivelyRunning());
+        const blockedAtStart = !activelyRunning;
         setAudioInterrupted(blockedAtStart);
-        setIsPlaying(!blockedAtStart);
-        setAudioStarted(!blockedAtStart);
+        isPlayingRef.current = activelyRunning;
+        setIsPlaying(activelyRunning);
+        setAudioStarted(activelyRunning);
         if (engineRef.current) {
           setGenre(engineRef.current.getGenre());
         }
         if (
-          !blockedAtStart &&
+          activelyRunning &&
           !voiceIntroSentRef.current &&
           initialCarrier !== 'pure_stimulus' &&
-          voiceGuideEnabledRef.current
+          voiceGuideEnabledRef.current &&
+          layerMonitorRef.current !== 'science_only'
         ) {
           voiceIntroSentRef.current = true;
           triggerVoiceCueRef.current(consumeDailyVoiceIntroType());
@@ -909,6 +947,9 @@ export function PlayerView({
 
     return () => {
       mounted = false;
+      mountedRef.current = false;
+      isPlayingRef.current = false;
+      voiceCueReqIdRef.current++;
       unsubInterrupt?.();
       unsubVoice?.();
       onPlayingChange?.(false);
@@ -1143,6 +1184,7 @@ export function PlayerView({
       const ok = await engineRef.current?.resumeFromInterruption();
       if (ok) {
         setAudioInterrupted(false);
+        isPlayingRef.current = true;
         setIsPlaying(true);
         setAudioStarted(true);
       }
@@ -1150,6 +1192,7 @@ export function PlayerView({
     }
     if (engineRef.current?.consumeRecentGestureResume()) {
       setAudioInterrupted(false);
+      isPlayingRef.current = true;
       setIsPlaying(true);
       setAudioStarted(true);
       return;
@@ -1164,15 +1207,18 @@ export function PlayerView({
         carrierMode,
         API_BASE
       );
-      const stillBlocked = Boolean(engineRef.current?.isAudioInterrupted());
+      const activelyRunning = Boolean(engineRef.current?.isActivelyRunning());
+      const stillBlocked = !activelyRunning;
       setAudioInterrupted(stillBlocked);
-      setAudioStarted(!stillBlocked);
-      setIsPlaying(!stillBlocked);
+      setAudioStarted(activelyRunning);
+      isPlayingRef.current = activelyRunning;
+      setIsPlaying(activelyRunning);
       if (
-        !stillBlocked &&
+        activelyRunning &&
         !voiceIntroSentRef.current &&
         carrierMode !== 'pure_stimulus' &&
-        voiceGuideEnabledRef.current
+        voiceGuideEnabledRef.current &&
+        layerMonitorRef.current !== 'science_only'
       ) {
         voiceIntroSentRef.current = true;
         triggerVoiceCueRef.current(consumeDailyVoiceIntroType());
@@ -1180,11 +1226,29 @@ export function PlayerView({
       return;
     }
     if (isPlaying) {
-      await engineRef.current?.pause();
+      isPlayingRef.current = false;
       setIsPlaying(false);
+      cancelPendingAndActiveVoice(0.08);
+      if (elapsedRef.current < 4 && !voiceSpeakingRef.current) {
+        voiceIntroSentRef.current = false;
+      }
+      await engineRef.current?.pause();
     } else {
       await engineRef.current?.resume();
-      setIsPlaying(true);
+      const activelyRunning = Boolean(engineRef.current?.isActivelyRunning());
+      isPlayingRef.current = activelyRunning;
+      setIsPlaying(activelyRunning);
+      if (
+        activelyRunning &&
+        !voiceIntroSentRef.current &&
+        elapsedRef.current < 15 &&
+        carrierMode !== 'pure_stimulus' &&
+        voiceGuideEnabledRef.current &&
+        layerMonitorRef.current !== 'science_only'
+      ) {
+        voiceIntroSentRef.current = true;
+        triggerVoiceCueRef.current(consumeDailyVoiceIntroType());
+      }
     }
   };
 
@@ -1244,8 +1308,13 @@ export function PlayerView({
   const openHugginsModal = async () => {
     pausedForHugginsRef.current = isPlaying;
     if (isPlaying) {
-      await engineRef.current?.pause();
+      isPlayingRef.current = false;
       setIsPlaying(false);
+      cancelPendingAndActiveVoice(0.08);
+      if (elapsedRef.current < 4 && !voiceSpeakingRef.current) {
+        voiceIntroSentRef.current = false;
+      }
+      await engineRef.current?.pause();
     }
     setShowHugginsCheck(true);
   };
@@ -1288,16 +1357,19 @@ export function PlayerView({
   const resumeInterruptedOrGestureForSwitch = async (): Promise<'ready' | 'blocked' | 'needs_start'> => {
     if (audioInterrupted || engineRef.current?.isAudioInterrupted()) {
       const ok = await engineRef.current?.resumeFromInterruption();
-      const stillBlocked = !ok || Boolean(engineRef.current?.isAudioInterrupted());
+      const activelyRunning = Boolean(ok && engineRef.current?.isActivelyRunning());
+      const stillBlocked = !activelyRunning;
       setAudioInterrupted(stillBlocked);
-      setAudioStarted(!stillBlocked);
-      setIsPlaying(!stillBlocked);
+      setAudioStarted(activelyRunning);
+      isPlayingRef.current = activelyRunning;
+      setIsPlaying(activelyRunning);
       return stillBlocked ? 'blocked' : 'ready';
     }
     if (!audioStarted) {
       if (engineRef.current?.consumeRecentGestureResume()) {
         setAudioInterrupted(false);
         setAudioStarted(true);
+        isPlayingRef.current = true;
         setIsPlaying(true);
         return 'ready';
       }
@@ -1305,7 +1377,9 @@ export function PlayerView({
     }
     if (!isPlaying) {
       await engineRef.current?.resume();
-      setIsPlaying(true);
+      const activelyRunning = Boolean(engineRef.current?.isActivelyRunning());
+      isPlayingRef.current = activelyRunning;
+      setIsPlaying(activelyRunning);
     }
     return 'ready';
   };
@@ -1522,11 +1596,11 @@ export function PlayerView({
     voiceGuideEnabledRef.current = next;
     writeVoiceGuideEnabled(next);
     if (!next) {
-      engineRef.current?.stopVoiceConcierge(0.18);
-      setVoiceSpeaking(false);
+      cancelPendingAndActiveVoice(0.18);
     } else if (
       audioStarted &&
-      isPlaying &&
+      isPlayingRef.current &&
+      engineRef.current?.isActivelyRunning() &&
       elapsedRef.current < 25 &&
       !voiceIntroSentRef.current &&
       layerMonitorRef.current !== 'science_only'
@@ -1730,6 +1804,8 @@ export function PlayerView({
 
   const handleEndSession = () => {
     endedByUserRef.current = true;
+    isPlayingRef.current = false;
+    cancelPendingAndActiveVoice(0.08);
     engineRef.current?.stop();
     setIsPlaying(false);
     if (!isEphemeral) {
@@ -1937,6 +2013,7 @@ export function PlayerView({
             void engineRef.current?.resumeFromInterruption().then((ok) => {
               if (ok) {
                 setAudioInterrupted(false);
+                isPlayingRef.current = true;
                 setIsPlaying(true);
                 setAudioStarted(true);
               }
@@ -2246,6 +2323,7 @@ export function PlayerView({
 
                 <button
                   type="button"
+                  data-testid="toggle-voice-guide"
                   onClick={handleToggleVoiceGuide}
                   aria-pressed={voiceGuideEnabled}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 font-mono-tech text-[11px] font-medium transition ${

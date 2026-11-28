@@ -1124,8 +1124,29 @@ test('Headless Edge E2E (375px Mobile & 1280px Desktop): Showcase + Studio 90s F
     await assertNoOverflowAndClippedHeader('Studio Reveal 375px', 375);
     await assertContrastWcag('Studio Reveal 375px');
 
+    // Regression guard: Alanya voice & PlayerView must NEVER start on Reveal before pressing Apply Layers & Start
+    await new Promise((r) => setTimeout(r, 350));
+    assert.equal(
+      voiceConciergeCalls.length,
+      0,
+      'Alanya voice cue must NEVER be requested on ProtocolRevealView before pressing Apply Layers & Start'
+    );
+    assert.equal(
+      await evalJs(`Boolean(document.querySelector('[data-testid="tier1-calm-cockpit"]'))`),
+      false,
+      'PlayerView must not mount before user clicks Apply Layers & Start'
+    );
+
     await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /apply layers\\s*&\\s*start/i.test(b.textContent || ''))?.click()`);
     await waitUntil(`Boolean(Array.from(document.querySelectorAll('button')).find(b => /End (Session|& Rate)/.test(b.textContent || '')))`, 8000, 'PlayerView 375px');
+    await waitUntil(`Boolean(document.querySelector('button[aria-label="Pause"]'))`, 5000, 'PlayerView actively playing');
+    for (let w = 0; w < 20 && voiceConciergeCalls.length === 0; w++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.ok(
+      voiceConciergeCalls.length >= 1,
+      'Alanya voice cue must request strictly after user clicks Apply Layers & Start and playback runs'
+    );
     await assertNoOverflowAndClippedHeader('Studio PlayerView Tier-1 375px', 375);
     await assertContrastWcag('Studio PlayerView Tier-1 375px');
 

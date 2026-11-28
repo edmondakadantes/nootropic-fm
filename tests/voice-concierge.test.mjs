@@ -44,7 +44,7 @@ const {
   clearVoiceCatalogCacheForTests,
   ELEVENLABS_CONCIERGE_SPEED,
 } = await import('../worker/voiceConcierge.ts');
-const {
+  const {
   VOCAL_PEAK_CEILING,
   VOCAL_TARGET_RMS,
   VOICE_DRY_GAIN,
@@ -55,6 +55,7 @@ const {
   VOCAL_LEAD_PAD_SEC,
   VOCAL_FADE_IN_SEC,
   trimAndNormalizeVocalBuffer,
+  VoiceConciergePlayer,
 } = await import('../src/audio/VoiceConciergePlayer.ts');
 const { LIMITER_CEILING_LINEAR } = await import('../src/audio/dspMath.ts');
 
@@ -630,4 +631,98 @@ test('trimAndNormalizeVocalBuffer prepends 45 ms lead cushion so 12 ms fade-in n
     assert.equal(dst[i], 0, `Expected 0 lead cushion at sample ${i}`);
   }
   assert.ok(Math.abs(dst[expectedLeadSamples]) > 0.05, 'First consonant sample must remain intact after lead pad');
+});
+
+test('VoiceConciergePlayer never starts or resumes a suspended AudioContext and aborts in-flight cues on Pause', async () => {
+  const player = new VoiceConciergePlayer();
+  let resumeCalls = 0;
+  let startedSources = 0;
+  let speakingEvents = [];
+
+  const mockParam = () => ({
+    value: 1,
+    setValueAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    cancelScheduledValues() {},
+  });
+  const makeNode = () => ({
+    gain: mockParam(),
+    frequency: mockParam(),
+    Q: mockParam(),
+    delayTime: mockParam(),
+    type: 'lowpass',
+    connect() {},
+    disconnect() {},
+  });
+
+  const makeMockCtx = (initialState) => ({
+    state: initialState,
+    sampleRate: 48000,
+    currentTime: 1.0,
+    async resume() {
+      resumeCalls++;
+      this.state = 'running';
+    },
+    createBiquadFilter: makeNode,
+    createGain: makeNode,
+    createDelay: makeNode,
+    createChannelMerger: makeNode,
+    createBuffer(channels, length, sampleRate) {
+      const ch = Array.from({ length: channels }, () => new Float32Array(length));
+      return { numberOfChannels: channels, length, sampleRate, duration: length / sampleRate, getChannelData: (i) => ch[i] };
+    },
+    async decodeAudioData() {
+      const ch = new Float32Array(4800);
+      return { numberOfChannels: 1, length: 4800, sampleRate: 48000, duration: 0.1, getChannelData: () => ch };
+    },
+    createBufferSource() {
+      return {
+        buffer: null,
+        onended: null,
+        connect() {},
+        disconnect() {},
+        start() {
+          startedSources++;
+        },
+        stop() {},
+      };
+    },
+  });
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(new Uint8Array(1024), { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+
+  try {
+    // 1) Suspended AudioContext must return false without calling ctx.resume() or starting sources
+    const suspendedCtx = makeMockCtx('suspended');
+    player.attach(suspendedCtx, makeNode(), null, (s) => speakingEvents.push(s));
+    const blockedResult = await player.playTwoPartCue({
+      greetingUrl: '/api/audio/stream/voice/v4/greet_1.mp3',
+      bodyUrl: '/api/audio/stream/voice/v4/body_1.mp3',
+    });
+    assert.equal(blockedResult, false);
+    assert.equal(resumeCalls, 0, 'VoiceConciergePlayer must NEVER call ctx.resume() on suspended context');
+    assert.equal(startedSources, 0, 'Suspended AudioContext must start 0 vocal sources');
+
+    // 2) Running context aborted mid-fetch by Pause (cancelActiveVoices) must NOT start vocal sources
+    const runningCtx = makeMockCtx('running');
+    player.attach(runningCtx, makeNode(), null, (s) => speakingEvents.push(s));
+    let activePlaying = true;
+    const cuePromise = player.playTwoPartCue({
+      greetingUrl: '/api/audio/stream/voice/v4/greet_2.mp3',
+      bodyUrl: '/api/audio/stream/voice/v4/body_2.mp3',
+      canPlay: () => activePlaying,
+    });
+    activePlaying = false;
+    player.cancelActiveVoices(0.05);
+    const pausedResult = await cuePromise;
+    assert.equal(pausedResult, false);
+    assert.equal(startedSources, 0, 'Pausing while fetching voice clips must cancel scheduling');
+    assert.ok(!speakingEvents.includes(true), 'Speaking state must never turn true after cancelActiveVoices');
+  } finally {
+    player.stop();
+    globalThis.fetch = origFetch;
+  }
 });

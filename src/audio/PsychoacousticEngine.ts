@@ -1711,6 +1711,15 @@ export class PsychoacousticEngine {
     return this.audioInterrupted;
   }
 
+  public isActivelyRunning(): boolean {
+    return Boolean(
+      this.ctx &&
+        this.isPlaying &&
+        !this.audioInterrupted &&
+        String(this.ctx.state) === 'running'
+    );
+  }
+
   public consumeRecentGestureResume(withinMs = 450): boolean {
     if (this.lastGestureResumeAtMs <= 0) return false;
     const recent = Date.now() - this.lastGestureResumeAtMs <= withinMs;
@@ -1721,6 +1730,11 @@ export class PsychoacousticEngine {
   private setAudioInterrupted(interrupted: boolean): void {
     if (this.audioInterrupted === interrupted) return;
     this.audioInterrupted = interrupted;
+    if (interrupted) {
+      this.clearVoiceHoldWatchdog();
+      this.voicePlayer.cancelActiveVoices(0.08);
+      this.isVoiceSpeaking = false;
+    }
     if (!interrupted && this.gestureResumeCleanup) {
       this.gestureResumeCleanup();
       this.gestureResumeCleanup = null;
@@ -1739,6 +1753,15 @@ export class PsychoacousticEngine {
     const handler = (evt: Event) => {
       if (evt instanceof KeyboardEvent) {
         if (evt.code !== 'Space' && evt.code !== 'Enter') return;
+      } else {
+        const target = evt.target instanceof Element ? evt.target : null;
+        if (
+          target?.closest(
+            'header, nav, [data-testid="toggle-voice-guide"], [data-testid="minimize-player-btn"], [data-testid="system-pill-trigger"]'
+          )
+        ) {
+          return;
+        }
       }
       void this.resumeFromInterruption(true);
     };
@@ -2325,14 +2348,14 @@ export class PsychoacousticEngine {
   public primeVoiceIntroHold(): void {
     this.clearVoiceHoldWatchdog();
     if (
-      !this.ctx ||
+      !this.isActivelyRunning() ||
       !this.musicMasterBus ||
       this.layerMonitorMode === 'science_only' ||
       this.isVoiceSpeaking
     ) {
       return;
     }
-    const now = this.ctx.currentTime;
+    const now = this.ctx!.currentTime;
     try {
       const g = this.musicMasterBus.gain;
       g.cancelScheduledValues(now);
@@ -2369,10 +2392,11 @@ export class PsychoacousticEngine {
     initialDelayMs?: number;
     minSessionOffsetMs?: number;
   }): Promise<boolean> {
-    if (!this.ctx || !this.isPlaying || this.layerMonitorMode === 'science_only') return false;
+    if (!this.isActivelyRunning() || this.layerMonitorMode === 'science_only') return false;
     return this.voicePlayer.playTwoPartCue({
       ...opts,
       sessionStartCtxTime: this.sessionStartCtxTime,
+      canPlay: () => this.isActivelyRunning() && this.layerMonitorMode !== 'science_only',
       onDuckHold: () => {
         this.clearVoiceHoldWatchdog();
         this.scheduleMusicFadeFromVoice(MUSIC_VOICE_DUCK_GAIN, 0.32, -6.0);
@@ -4616,6 +4640,22 @@ export class PsychoacousticEngine {
   public async pause(): Promise<void> {
     if (!this.ctx || !this.isPlaying) return;
     this.isPlaying = false;
+    this.clearVoiceHoldWatchdog();
+    this.voicePlayer.cancelActiveVoices(0.08);
+    this.isVoiceSpeaking = false;
+    try {
+      const now = this.ctx.currentTime;
+      if (this.musicMasterBus) {
+        this.musicMasterBus.gain.cancelScheduledValues(now);
+        this.musicMasterBus.gain.setValueAtTime(1.0, now);
+      }
+      if (this.voiceDuckFilterNode) {
+        this.voiceDuckFilterNode.gain.cancelScheduledValues(now);
+        this.voiceDuckFilterNode.gain.setValueAtTime(0.0, now);
+      }
+    } catch {
+      // ignore
+    }
     this.composer.pause();
     this.lyriaClient.pause();
     if (this.carrierMode === 'studio_library' && !this.usingStudioAudio) {

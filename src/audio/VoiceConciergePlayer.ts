@@ -217,27 +217,37 @@ export class VoiceConciergePlayer {
     minSessionOffsetMs?: number;
     sessionStartCtxTime?: number;
     onDuckHold?: () => void;
+    canPlay?: () => boolean;
   }): Promise<boolean> {
-    if (!this.ctx || !this.voiceGain) return false;
-    const token = ++this.playToken;
+    if (
+      !this.ctx ||
+      String(this.ctx.state) !== 'running' ||
+      !this.voiceGain ||
+      (opts.canPlay && !opts.canPlay())
+    ) {
+      return false;
+    }
     this.cancelActiveVoices(0.12);
+    const token = ++this.playToken;
 
     const [greetBuf, bodyBuf] = await Promise.all([
       this.fetchAndDecode(opts.greetingUrl),
       this.fetchAndDecode(opts.bodyUrl),
     ]);
 
-    if (token !== this.playToken || !this.ctx || !this.voiceGain || !greetBuf || !bodyBuf) {
+    if (
+      token !== this.playToken ||
+      !this.ctx ||
+      String(this.ctx.state) !== 'running' ||
+      !this.voiceGain ||
+      !greetBuf ||
+      !bodyBuf ||
+      (opts.canPlay && !opts.canPlay())
+    ) {
       return false;
     }
 
     const ctx = this.ctx;
-    if (ctx.state === 'suspended') {
-      await Promise.race([
-        ctx.resume().catch(() => {}),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 120)),
-      ]);
-    }
 
     const minLeadSec = Math.max(0.18, (opts.initialDelayMs ?? 350) / 1000);
     const sessionTargetStart =
@@ -298,11 +308,13 @@ export class VoiceConciergePlayer {
 
     const notifyWaitMs = Math.max(0, Math.round((startAt - ctx.currentTime - 0.08) * 1000));
     if (notifyWaitMs <= 80) {
-      this.onSpeakingChange?.(true, false);
+      if (String(ctx.state) === 'running' && (!opts.canPlay || opts.canPlay())) {
+        this.onSpeakingChange?.(true, false);
+      }
     } else {
       this.startNotifyTimer = window.setTimeout(() => {
         this.startNotifyTimer = null;
-        if (token === this.playToken) {
+        if (token === this.playToken && String(ctx.state) === 'running' && (!opts.canPlay || opts.canPlay())) {
           this.onSpeakingChange?.(true, false);
         }
       }, notifyWaitMs);
@@ -322,6 +334,7 @@ export class VoiceConciergePlayer {
   }
 
   public cancelActiveVoices(fadeSec = 0.18): void {
+    this.playToken++;
     const hadPendingStart = this.startNotifyTimer !== null;
     if (this.startNotifyTimer !== null) {
       window.clearTimeout(this.startNotifyTimer);

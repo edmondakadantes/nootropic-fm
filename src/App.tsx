@@ -194,6 +194,7 @@ export default function App() {
   const [selectedPreset, setSelectedPreset] = useState<MoodPresetSelection | null>(null);
   const [revealOrigin, setRevealOrigin] = useState<'studio_home' | 'landing' | 'checkin'>('checkin');
   const [activeRec, setActiveRec] = useState<ProtocolRecommendation | null>(null);
+  const [playerLaunched, setPlayerLaunched] = useState(false);
   const [sessionDisplay, setSessionDisplay] = useState<'full' | 'minimized'>('full');
   const [playerSnapshot, setPlayerSnapshot] = useState<PlayerMiniSnapshot | null>(null);
   const playerControlRef = useRef<PlayerControlBridge | null>(null);
@@ -400,6 +401,7 @@ export default function App() {
         if (deepLaunch === 'signature_6x40') {
           const rec = buildInstantQuickTryRecommendation('signature_6x40', null);
           setActiveRec(rec);
+          setPlayerLaunched(true);
           setSessionDisplay('full');
           setFieldMood('flow');
           setScreen('player');
@@ -409,6 +411,7 @@ export default function App() {
         if (deepPreset || deepLaunch) {
           setSelectedPreset(deepPreset);
           setActiveRec(null);
+          setPlayerLaunched(false);
           setFieldMood(
             deepPreset
               ? deepPreset.targetState === 'calm_reset'
@@ -523,6 +526,7 @@ export default function App() {
     (rec: ProtocolRecommendation) => {
       setErrorBanner(null);
       setActiveRec(rec);
+      setPlayerLaunched(true);
       setSessionDisplay('full');
       setPlayerSnapshot(null);
       setFieldMood(
@@ -593,6 +597,7 @@ export default function App() {
     ) => {
       setErrorBanner(null);
       setActiveRec(null);
+      setPlayerLaunched(false);
       setResearching(true);
       setRevealOrigin(originScreen);
       setFieldMood(
@@ -874,6 +879,7 @@ export default function App() {
       setSessionDisplay('full');
       setPlayerSnapshot(null);
       setActiveRec(null);
+      setPlayerLaunched(false);
       setAudioActive(false);
       setFieldMood('calm');
       setScreen('debrief');
@@ -940,6 +946,7 @@ export default function App() {
     setSyncCode(null);
     setPendingDebrief(null);
     setActiveRec(null);
+    setPlayerLaunched(false);
     setSessionDisplay('full');
     setPlayerSnapshot(null);
     setDebriefContext(null);
@@ -979,6 +986,7 @@ export default function App() {
       setSyncCode(null);
       setPendingDebrief(null);
       setActiveRec(null);
+      setPlayerLaunched(false);
       setSessionDisplay('full');
       setPlayerSnapshot(null);
       setDebriefContext(null);
@@ -1037,6 +1045,7 @@ export default function App() {
       const preset = buildShowcasePreset(opts?.target, opts?.durationMin);
       setSelectedPreset(preset);
       setActiveRec(null);
+      setPlayerLaunched(false);
       setSessionDisplay('full');
       setPlayerSnapshot(null);
       setFieldMood(
@@ -1070,9 +1079,10 @@ export default function App() {
 
   const activeTab: AppPrimaryTab =
     screen === 'insights' ? 'memory' : screen === 'studylab' ? 'studylab' : 'studio';
-  const isZenLocked = screen === 'player' && sessionDisplay === 'full' && activeRec !== null;
+  const isZenLocked =
+    screen === 'player' && sessionDisplay === 'full' && activeRec !== null && playerLaunched;
   const hasMinimizedPlayer =
-    Boolean(activeRec) && sessionDisplay === 'minimized' && screen !== 'player';
+    Boolean(activeRec) && playerLaunched && sessionDisplay === 'minimized' && screen !== 'player';
 
   return (
     <div
@@ -1113,7 +1123,7 @@ export default function App() {
           mood={fieldMood}
           onSelectTab={(tab) => {
             if (tab === 'studio') {
-              if (activeRec && sessionDisplay === 'full') {
+              if (activeRec && playerLaunched && sessionDisplay === 'full') {
                 setFieldMood(
                   moodFromTarget(
                     activeRec.environment,
@@ -1131,7 +1141,7 @@ export default function App() {
               return;
             }
             if (tab === 'memory') {
-              if (activeRec && screen === 'player') {
+              if (activeRec && playerLaunched && screen === 'player') {
                 setSessionDisplay('minimized');
               }
               setFieldMood('flow');
@@ -1139,7 +1149,7 @@ export default function App() {
               return;
             }
             if (tab === 'studylab') {
-              if (activeRec && screen === 'player') {
+              if (activeRec && playerLaunched && screen === 'player') {
                 setSessionDisplay('minimized');
               }
               setFieldMood('focus');
@@ -1147,7 +1157,7 @@ export default function App() {
             }
           }}
           onLogoClick={() => {
-            if (activeRec && screen === 'player') {
+            if (activeRec && playerLaunched && screen === 'player') {
               setSessionDisplay('minimized');
             }
             setForceFreshStep1(true);
@@ -1184,7 +1194,7 @@ export default function App() {
           }}
           isQuickStudioActive={screen === 'studio_home'}
           onToggleQuickStudio={() => {
-            if (activeRec && screen === 'player') {
+            if (activeRec && playerLaunched && screen === 'player') {
               setSessionDisplay('minimized');
             }
             setSelectedPreset(null);
@@ -1376,6 +1386,7 @@ export default function App() {
               onExecuteRecommendation={(rec, directPlay) => {
                 setErrorBanner(null);
                 setActiveRec(rec);
+                setPlayerLaunched(Boolean(directPlay));
                 setSessionDisplay('full');
                 setPlayerSnapshot(null);
                 setFieldMood(
@@ -1408,6 +1419,7 @@ export default function App() {
               onSwapGenre={handleSwapRevealGenre}
               onSwapCustomVibe={(label) => handleSwapCustomVibe(label)}
               onLaunchAudio={() => {
+                setPlayerLaunched(true);
                 setSessionDisplay('full');
                 setPlayerSnapshot(null);
                 setScreen('player');
@@ -1419,11 +1431,12 @@ export default function App() {
               }}
               onBack={() => {
                 setActiveRec(null);
+                setPlayerLaunched(false);
                 setScreen(revealOrigin);
               }}
             />
           </Suspense>
-        ) : screen === 'player' && activeRec ? null : screen === 'debrief' && debriefContext ? (
+        ) : screen === 'player' && activeRec && playerLaunched ? null : screen === 'debrief' && debriefContext ? (
           <Suspense
             fallback={
               <div className="py-24 text-center font-mono-tech text-xs uppercase tracking-[0.2em] text-[#8E8E88]">
@@ -1491,8 +1504,8 @@ export default function App() {
           </Suspense>
         )}
 
-        {/* Persistent PlayerView mount: stays mounted across Minimize -> Memory / Study Lab -> Expand */}
-        {activeRec && (
+        {/* Persistent PlayerView mount: stays mounted ONLY after explicit Play/Start across Minimize -> Memory / Study Lab -> Expand */}
+        {activeRec && playerLaunched && (
           <Suspense
             fallback={
               screen === 'player' ? (
@@ -1534,6 +1547,7 @@ export default function App() {
               onReturnHome={() => {
                 setSelectedPreset(null);
                 setActiveRec(null);
+                setPlayerLaunched(false);
                 setSessionDisplay('full');
                 setPlayerSnapshot(null);
                 setAudioActive(false);
