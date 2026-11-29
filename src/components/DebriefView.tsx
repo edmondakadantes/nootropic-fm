@@ -75,6 +75,8 @@ interface DebriefViewProps {
   studyTitle?: string;
   entrainmentType?: string;
   frequencyHz?: number;
+  startStateLabel?: string;
+  targetStateLabel?: string;
   profile?: UserProfile | null;
   syncCode?: string | null;
   isPro?: boolean;
@@ -101,6 +103,125 @@ const FEEDBACK_WHISPERS = [
   'Try a different music style',
 ];
 
+function formatFlightDuration(sec: number): string {
+  const safe = Math.max(0, Math.round(sec));
+  if (safe < 60) return `${safe}s`;
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return s > 0 && m < 10 ? `${m}m ${s}s` : `${m} min`;
+}
+
+function MindShiftFlightLogCard({
+  startLabel,
+  targetLabel,
+  armName,
+  frequencyHz,
+  actualDurationSec,
+  plannedDurationMin,
+  baselineScore,
+  postScore,
+  pvtPreMs,
+  pvtPostMs,
+  pvtDeltaMs,
+}: {
+  startLabel: string;
+  targetLabel: string;
+  armName: string;
+  frequencyHz?: number;
+  actualDurationSec: number;
+  plannedDurationMin: number;
+  baselineScore: number;
+  postScore: number;
+  pvtPreMs: number | null;
+  pvtPostMs: number | null;
+  pvtDeltaMs: number | null;
+  themeMode?: 'daylight' | 'night';
+}) {
+  const shiftDelta = postScore - baselineScore;
+  const pvtLabel =
+    pvtDeltaMs !== null
+      ? `${pvtPreMs} → ${pvtPostMs} ms (${pvtDeltaMs < 0 ? `${Math.abs(pvtDeltaMs)} ms faster` : pvtDeltaMs === 0 ? 'steady' : `+${pvtDeltaMs} ms`})`
+      : pvtPostMs !== null
+        ? `${pvtPostMs} ms post`
+        : pvtPreMs !== null
+          ? `${pvtPreMs} ms pre`
+          : null;
+
+  return (
+    <div
+      data-testid="mind-shift-flight-log"
+      className="flight-log-card rounded-2xl p-4 sm:p-5 text-left space-y-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+          Mind-Shift Flight Log
+        </span>
+        <span className="rounded-full border border-white/12 bg-[#141518] px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#D4D4CE]">
+          {armName}
+          {frequencyHz ? ` · ${frequencyHz} Hz` : ''}
+        </span>
+      </div>
+
+      {/* Start State -> Target Locked Trajectory */}
+      <div className="flex flex-col gap-2 rounded-xl border border-white/[0.08] bg-[#0B0C0E] px-3.5 py-2.5 text-[#F3F1EC] sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="font-mono-tech text-[9.5px] uppercase tracking-wider text-[#8E8E88]">
+            Start State
+          </div>
+          <div className="text-xs sm:text-sm font-semibold text-[#F3F1EC]">{startLabel}</div>
+        </div>
+        <ArrowRight className="hidden sm:block h-4 w-4 shrink-0 text-[#34D399]" />
+        <div className="min-w-0 sm:text-right">
+          <div className="font-mono-tech text-[9.5px] uppercase tracking-wider text-[#34D399]">
+            Target Locked
+          </div>
+          <div className="text-xs sm:text-sm font-semibold text-[#F3F1EC]">{targetLabel}</div>
+        </div>
+      </div>
+
+      <div className={`grid gap-2 ${pvtLabel ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`}>
+        <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0E] px-3 py-2">
+          <div className="font-mono-tech text-[9.5px] uppercase tracking-wider text-[#8E8E88]">
+            Duration
+          </div>
+          <div className="font-mono-tech mt-0.5 text-sm font-bold text-[#F3F1EC]">
+            {formatFlightDuration(actualDurationSec)}
+          </div>
+          <div className="text-[10px] text-[#8E8E88]">
+            of {plannedDurationMin}m plan
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0E] px-3 py-2">
+          <div className="font-mono-tech text-[9.5px] uppercase tracking-wider text-[#8E8E88]">
+            State Shift
+          </div>
+          <div className="font-mono-tech mt-0.5 whitespace-nowrap text-sm font-bold text-[#34D399]">
+            {baselineScore} → {postScore} (Δ {shiftDelta >= 0 ? `+${shiftDelta}` : shiftDelta})
+          </div>
+          <div className="text-[10px] text-[#8E8E88]">
+            Self-rated shift
+          </div>
+        </div>
+
+        {pvtLabel && (
+          <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0E] px-3 py-2">
+            <div className="font-mono-tech text-[9.5px] uppercase tracking-wider text-[#8E8E88]">
+              PVT Delta
+            </div>
+            <div className="font-mono-tech mt-0.5 text-xs font-bold text-[#34D399]">
+              {pvtLabel}
+            </div>
+            <div className="text-[10px] text-[#8E8E88]">
+              1/RT Vigilance
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function DebriefView({
   sessionId,
   armName,
@@ -123,6 +244,8 @@ export function DebriefView({
   studyTitle,
   entrainmentType,
   frequencyHz,
+  startStateLabel,
+  targetStateLabel,
   profile = null,
   syncCode = null,
   isPro = false,
@@ -173,6 +296,8 @@ export function DebriefView({
   const pvtDeltaMs =
     typeof pvtPreMs === 'number' && typeof pvtPostMs === 'number' ? pvtPostMs - pvtPreMs : null;
   const shareSeed = syncCode || profile?.id || sessionId;
+  const resolvedStartLabel = startStateLabel || `Baseline ${baselineScore}/5`;
+  const resolvedTargetLabel = targetStateLabel || armName;
 
   const handleShareFingerprint = async (shiftOverride?: number) => {
     setSharingCard(true);
@@ -293,6 +418,20 @@ export function DebriefView({
                 : 'Because research telemetry was opted out, nothing from this session was saved to your browser or to our servers. You can opt in anytime on the next session to unlock personal Bandit adaptation.'}
             </p>
           </div>
+          <MindShiftFlightLogCard
+            startLabel={resolvedStartLabel}
+            targetLabel={resolvedTargetLabel}
+            armName={armName}
+            frequencyHz={frequencyHz}
+            actualDurationSec={actualDurationSec}
+            plannedDurationMin={plannedDurationMin}
+            baselineScore={baselineScore}
+            postScore={postScore}
+            pvtPreMs={pvtPreMs}
+            pvtPostMs={pvtPostMs}
+            pvtDeltaMs={pvtDeltaMs}
+            themeMode={themeMode}
+          />
           {freeQuotaReached && !isPro && (
             <div
               data-testid="soft-landing-unlock-card"
@@ -450,6 +589,21 @@ export function DebriefView({
               re-weighted across both your personal profile and collective cohort intelligence.
             </p>
           </div>
+
+          <MindShiftFlightLogCard
+            startLabel={resolvedStartLabel}
+            targetLabel={resolvedTargetLabel}
+            armName={learningUpdate.armName}
+            frequencyHz={frequencyHz}
+            actualDurationSec={actualDurationSec}
+            plannedDurationMin={plannedDurationMin}
+            baselineScore={baselineScore}
+            postScore={postScore}
+            pvtPreMs={pvtPreMs}
+            pvtPostMs={pvtPostMs}
+            pvtDeltaMs={pvtDeltaMs}
+            themeMode={themeMode}
+          />
 
           <div className="grid grid-cols-1 gap-3 text-left sm:grid-cols-3">
             <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0E] p-4">
@@ -768,6 +922,21 @@ export function DebriefView({
             </span>
           </p>
         </div>
+
+        <MindShiftFlightLogCard
+          startLabel={resolvedStartLabel}
+          targetLabel={resolvedTargetLabel}
+          armName={armName}
+          frequencyHz={frequencyHz}
+          actualDurationSec={actualDurationSec}
+          plannedDurationMin={plannedDurationMin}
+          baselineScore={baselineScore}
+          postScore={postScore}
+          pvtPreMs={pvtPreMs}
+          pvtPostMs={pvtPostMs}
+          pvtDeltaMs={pvtDeltaMs}
+          themeMode={themeMode}
+        />
 
         {/* Before -> After Delta visualizer */}
         <div className="rounded-xl border border-white/[0.08] bg-[#0B0C0E] p-4 space-y-3">

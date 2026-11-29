@@ -32,6 +32,7 @@ import {
 } from '../../shared/types';
 import type { FieldMood } from './AmbientField';
 import { primeGestureAudioContext } from '../audio/PsychoacousticEngine';
+import { MindShiftFlightDeck } from './MindShiftFlightDeck';
 import { SonicOrb } from './SonicOrb';
 import { StudyFidelityMatrix } from './StudyFidelityMatrix';
 
@@ -856,6 +857,19 @@ export function ProtocolRevealView({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* ================================================================= */}
+      {/* AUTOPILOT 3-STAGE MIND-SHIFT FLIGHT PLAN PREVIEW                  */}
+      {/* ================================================================= */}
+      <div className="animate-rise delay-75 glass-card rounded-2xl border border-white/10 p-4 sm:p-5">
+        <MindShiftFlightDeck
+          mode="preview"
+          plannedDurationMin={recommendation.plannedDurationMin}
+          targetState={recommendation.targetState}
+          hasIsoBridge={Boolean(recommendation.executableSpec?.entrainment.isoBridge)}
+          themeMode={themeMode}
+        />
       </div>
 
       {/* ================================================================= */}

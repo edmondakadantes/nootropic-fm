@@ -8,6 +8,7 @@ import {
 import { matchCoreGenreAlias, sanitizeCustomVibe } from '../shared/promptComposer';
 import { formatCohortLabel, swapRecommendationGenre } from '../shared/protocols';
 import {
+  STATE_LABELS,
   TARGET_LABELS,
   formatProfileSummary,
   type AppRuntimeConfig,
@@ -323,6 +324,8 @@ export default function App() {
     studyTitle?: string;
     entrainmentType?: string;
     frequencyHz?: number;
+    startStateLabel?: string;
+    targetStateLabel?: string;
     freeQuotaReached?: boolean;
   } | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -874,6 +877,10 @@ export default function App() {
         studyTitle: spec?.shortLabel || spec?.studyRef.title,
         entrainmentType: spec?.entrainment.type,
         frequencyHz: spec?.entrainment.frequencyHz ?? activeRec.params.modulationHz,
+        startStateLabel:
+          activeRec.microStateLabel ?? STATE_LABELS[activeRec.currentState].split(' ')[0],
+        targetStateLabel:
+          activeRec.customGoalLabel || TARGET_LABELS[activeRec.targetState],
         freeQuotaReached: stats.freeQuotaReached,
       });
       setSessionDisplay('full');

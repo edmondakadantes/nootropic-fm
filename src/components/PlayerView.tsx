@@ -17,6 +17,7 @@ import {
   KeyRound,
   Loader2,
   Lock,
+  Maximize2,
   Mic,
   MicOff,
   Minimize2,
@@ -26,6 +27,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sliders,
+  Sparkles,
   Volume2,
   X,
   Zap,
@@ -68,6 +70,7 @@ import { isNativePlayStoreApp } from '../lib/platform';
 import { getNeuralPalette, type FieldMood } from './AmbientField';
 import { HugginsCheckModal } from './HugginsCheckModal';
 import { LiveEnvelopeProof } from './LiveEnvelopeProof';
+import { MindShiftFlightDeck } from './MindShiftFlightDeck';
 import {
   NeuralFingerprintSigil,
   sharePublicNeuralFingerprint,
@@ -405,6 +408,9 @@ export function PlayerView({
   const [paywallSyncKey, setPaywallSyncKey] = useState('');
   const [redeemingSyncKey, setRedeemingSyncKey] = useState(false);
   const [isLabOpen, setIsLabOpen] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [steeringNote, setSteeringNote] = useState<string | null>(null);
+  const steeringTimerRef = useRef<number | null>(null);
   const [showBlueprintSheet, setShowBlueprintSheet] = useState(false);
   const [rainOverlayPct, setRainOverlayPct] = useState<number | null>(null);
   const [tuning432, setTuning432] = useState<boolean>(
@@ -660,6 +666,8 @@ export function PlayerView({
   useEffect(() => {
     setLiveSessionId(recommendation.sessionId);
     setIsEphemeral(Boolean(recommendation.ephemeralMode));
+    setZenMode(false);
+    setSteeringNote(null);
     setClaimedSyncCode(null);
     setClaimError(null);
     const limit = FREE_PREVIEW_LIMIT_SEC + (hasClaimedShareBonusToday() ? SHARE_BONUS_SEC : 0);
@@ -1257,6 +1265,10 @@ export function PlayerView({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && zenMode && !previewLocked && !showPrePvt && !showHugginsCheck && !showTappingCheck && !showBlueprintSheet) {
+        setZenMode(false);
+        return;
+      }
       if (e.code !== 'Space') return;
       if (previewLocked || showPrePvt || showHugginsCheck || showTappingCheck) return;
       const activeTag = (document.activeElement?.tagName ?? '').toUpperCase();
@@ -1268,7 +1280,7 @@ export function PlayerView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [previewLocked, showPrePvt, showHugginsCheck, showTappingCheck]);
+  }, [zenMode, previewLocked, showPrePvt, showHugginsCheck, showTappingCheck, showBlueprintSheet]);
 
   const handleToggleBleHrv = async () => {
     if (bleHrvState.connected) {
@@ -1839,6 +1851,52 @@ export function PlayerView({
     engineRef.current?.setRainOverlayLevel(pct === null ? null : pct / 100);
   };
 
+  const showSteeringFeedback = (msg: string) => {
+    setSteeringNote(msg);
+    if (steeringTimerRef.current !== null) {
+      window.clearTimeout(steeringTimerRef.current);
+    }
+    steeringTimerRef.current = window.setTimeout(() => setSteeringNote(null), 3500);
+  };
+
+  const handleLiveSteer = (action: 'soften' | 'deeper' | 'rain') => {
+    if (action === 'soften') {
+      setDirectModDepth(NEURAL_EFFECT_MULT.min);
+      if (intensityMult > 0.9) {
+        const softened = 0.85;
+        setIntensityMult(softened);
+        engineRef.current?.adjustIntensity(softened);
+        setAdjustments((prev) => [
+          ...prev,
+          { atSec: elapsedRef.current, control: 'intensity', delta: Number((softened - intensityMult).toFixed(2)) },
+        ]);
+      }
+      showSteeringFeedback('Softened to gentle Min neural depth');
+      return;
+    }
+    if (action === 'deeper') {
+      setDirectModDepth(NEURAL_EFFECT_MULT.max);
+      if (intensityMult < 1.0) {
+        setIntensityMult(1.0);
+        engineRef.current?.adjustIntensity(1.0);
+        setAdjustments((prev) => [
+          ...prev,
+          { atSec: elapsedRef.current, control: 'intensity', delta: Number((1.0 - intensityMult).toFixed(2)) },
+        ]);
+      }
+      showSteeringFeedback('Locked deeper at Max neural resonance');
+      return;
+    }
+    const rainOn = rainOverlayPct !== null && rainOverlayPct >= 35;
+    if (rainOn) {
+      handleRainOverlayChange(null);
+      showSteeringFeedback('Rain Cocoon returned to Auto');
+    } else {
+      handleRainOverlayChange(45);
+      showSteeringFeedback('Rain Cocoon wrapped smoothly (45%)');
+    }
+  };
+
   const handleToggleTuning432 = () => {
     const next = !tuning432;
     setTuning432(next);
@@ -2069,22 +2127,33 @@ export function PlayerView({
             data-testid="tier1-calm-cockpit"
             className="animate-rise glass-stage rounded-2xl p-4 sm:p-6 space-y-5"
           >
-          {/* Zen Cockpit Header: Minimize · InlineProtocolPill · End */}
-          <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
-            {onMinimize ? (
+          {/* Zen Cockpit Header: Minimize · Zen · InlineProtocolPill · End */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {onMinimize ? (
+                <button
+                  type="button"
+                  data-testid="minimize-player-btn"
+                  onClick={onMinimize}
+                  aria-label="Minimize player and browse tabs"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-3 py-2 text-xs font-semibold text-[#D4D4CE] transition hover:border-white/30 hover:text-[#F3F1EC]"
+                >
+                  <Minimize2 className="h-3.5 w-3.5 neural-accent-text" />
+                  <span>Minimize</span>
+                </button>
+              ) : null}
+
               <button
                 type="button"
-                data-testid="minimize-player-btn"
-                onClick={onMinimize}
-                aria-label="Minimize player and browse tabs"
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-3 py-2 text-xs font-semibold text-[#D4D4CE] transition hover:border-white/30 hover:text-[#F3F1EC]"
+                data-testid="toggle-zen-mode"
+                onClick={() => setZenMode(true)}
+                aria-label="Enter Sanctuary Zen Mode"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-2.5 py-2 text-xs font-semibold text-[#D4D4CE] transition hover:border-emerald-400/45 hover:text-[#F3F1EC]"
               >
-                <Minimize2 className="h-3.5 w-3.5 neural-accent-text" />
-                <span>Minimize</span>
+                <Maximize2 className="h-3.5 w-3.5 neural-accent-text" />
+                <span>Zen</span>
               </button>
-            ) : (
-              <span />
-            )}
+            </div>
 
             <button
               type="button"
@@ -2253,6 +2322,90 @@ export function PlayerView({
               </button>
             </div>
           )}
+
+          {/* 3-Stage Mind-Shift Flight Deck + Live Mind Steering Paddles */}
+          <MindShiftFlightDeck
+            mode="live"
+            plannedDurationMin={recommendation.plannedDurationMin}
+            elapsedSec={elapsedSec}
+            targetState={recommendation.targetState}
+            hasIsoBridge={Boolean(recommendation.executableSpec?.entrainment.isoBridge)}
+            phase={telemetry.phase}
+            themeMode={themeMode}
+          />
+
+          <div
+            data-testid="live-mind-steering"
+            className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3 space-y-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-[0.13em] text-[#8E8E88]">
+                Live Mind Steering · Zero-Cut
+              </span>
+              {steeringNote && (
+                <span className="font-mono-tech text-[10px] font-semibold neural-accent-text">
+                  {steeringNote}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              <button
+                type="button"
+                data-testid="steer-soften"
+                onClick={() => handleLiveSteer('soften')}
+                aria-pressed={modMult <= 0.78}
+                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                  modMult <= 0.78
+                    ? 'neural-active-surface text-[#F3F1EC]'
+                    : 'steering-paddle'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 neural-accent-text" />
+                  <span>Soften Intensity</span>
+                </span>
+                <span className="font-mono-tech text-[9.5px] opacity-80">Min</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="steer-deeper"
+                onClick={() => handleLiveSteer('deeper')}
+                aria-pressed={modMult >= 1.24}
+                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                  modMult >= 1.24
+                    ? 'neural-active-surface text-[#F3F1EC]'
+                    : 'steering-paddle'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 shrink-0 neural-accent-text" />
+                  <span>Lock Deeper</span>
+                </span>
+                <span className="font-mono-tech text-[9.5px] opacity-80">Max</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="steer-rain-cocoon"
+                onClick={() => handleLiveSteer('rain')}
+                aria-pressed={rainOverlayPct !== null && rainOverlayPct >= 35}
+                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                  rainOverlayPct !== null && rainOverlayPct >= 35
+                    ? 'neural-active-surface text-[#F3F1EC]'
+                    : 'steering-paddle'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <CloudRain className="h-3.5 w-3.5 shrink-0 neural-accent-text" />
+                  <span>Rain Cocoon</span>
+                </span>
+                <span className="font-mono-tech text-[9.5px] opacity-80">
+                  {rainOverlayPct !== null && rainOverlayPct >= 35 ? `${rainOverlayPct}%` : '45%'}
+                </span>
+              </button>
+            </div>
+          </div>
 
           {/* Primary Hardware Transport Deck */}
           <div className="rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5 space-y-3">
@@ -2764,8 +2917,8 @@ export function PlayerView({
             </div>
           </div>
 
-          {/* 2) Live Oscilloscope Y(t) / X/Y Lissajous + 36-Band Spectrum */}
-          {!minimized && (
+          {/* 2) Live Oscilloscope Y(t) / X/Y Lissajous + Cymatic/Spectrum Visualizer */}
+          {!minimized && !zenMode && (
             <>
               <LiveEnvelopeProof
                 engine={engineRef.current}
@@ -2790,6 +2943,12 @@ export function PlayerView({
                 safetyMode={recommendation.safetyMode}
                 modulationHz={telemetry.currentModHz}
                 themeMode={themeMode}
+                mood={effectiveMood}
+                isCalmSession={
+                  isCalmOrSleepGoal ||
+                  telemetry.hrvActive ||
+                  (telemetry.currentModHz > 0 && telemetry.currentModHz <= 10.5)
+                }
               />
             </>
           )}
@@ -3203,6 +3362,112 @@ export function PlayerView({
                 Not now, end preview &amp; rate how I feel
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sanctuary Zen Fullscreen Mode (distraction-free spatial cockpit) */}
+      {zenMode && !minimized && (
+        <div
+          data-testid="sanctuary-zen-overlay"
+          className="fixed inset-0 z-40 flex flex-col justify-between overflow-y-auto sanctuary-zen-canvas p-4 sm:p-8"
+        >
+          <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3">
+            <div className="inline-flex min-w-0 items-center gap-2 rounded-full border neural-accent-pill px-3.5 py-1.5 font-mono-tech text-[10.5px] font-semibold">
+              <span className="h-2 w-2 shrink-0 rounded-full neural-dot" />
+              <span className="truncate">
+                {TARGET_LABELS[recommendation.targetState]} ·{' '}
+                {telemetry.currentModHz > 0 ? `${telemetry.currentModHz} Hz` : activeVibeDisplay.label}
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="exit-zen-mode"
+              onClick={() => setZenMode(false)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#14161A] px-3.5 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-emerald-400/50"
+            >
+              <Minimize2 className="h-3.5 w-3.5 neural-accent-text" />
+              <span>Exit Zen</span>
+              <span className="hidden sm:inline rounded border border-white/15 px-1.5 py-0.5 font-mono-tech text-[9px] text-[#A3A39E]">
+                Esc
+              </span>
+            </button>
+          </div>
+
+          <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center space-y-5 py-6">
+            <div className="glass-stage rounded-3xl p-4 sm:p-6 space-y-4">
+              <NeuralVisualizer
+                engine={engineRef.current}
+                isPlaying={isPlaying}
+                safetyMode={recommendation.safetyMode}
+                modulationHz={telemetry.currentModHz}
+                themeMode={themeMode}
+                mood={effectiveMood}
+                isCalmSession={
+                  isCalmOrSleepGoal ||
+                  telemetry.hrvActive ||
+                  (telemetry.currentModHz > 0 && telemetry.currentModHz <= 10.5)
+                }
+                defaultMode="cymatic"
+                variant="zen"
+              />
+
+              <MindShiftFlightDeck
+                mode="live"
+                compact
+                plannedDurationMin={recommendation.plannedDurationMin}
+                elapsedSec={elapsedSec}
+                targetState={recommendation.targetState}
+                hasIsoBridge={Boolean(recommendation.executableSpec?.entrainment.isoBridge)}
+                phase={telemetry.phase}
+                themeMode={themeMode}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0B0C0E] px-4 py-3.5">
+                <div className="flex items-center gap-3.5">
+                  <button
+                    type="button"
+                    onClick={() => void togglePlay()}
+                    className="btn-aurora inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#0A0B0C]"
+                    aria-label={isPlaying ? 'Pause' : 'Play'}
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-5 w-5 fill-[#0A0B0C]" />
+                    ) : (
+                      <Play className="h-5 w-5 translate-x-0.5 fill-[#0A0B0C]" />
+                    )}
+                  </button>
+                  <div>
+                    <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] neural-accent-text">
+                      {telemetry.hrvActive && telemetry.hrvBreathPhase
+                        ? telemetry.hrvBreathPhase === 'inhale'
+                          ? 'Inhale · 5s'
+                          : 'Exhale · 5s'
+                        : telemetry.phaseLabel}
+                    </div>
+                    <div className="font-mono-tech text-2xl font-bold tracking-tight text-[#F3F1EC]">
+                      {formatTimer(elapsedSec)}{' '}
+                      <span className="text-xs font-normal text-[#8E8E88]">
+                        / {recommendation.plannedDurationMin}:00 min
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleEndSession}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#16181C] px-3.5 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 neural-accent-text" />
+                  <span>{isEphemeral ? 'End Session' : 'End & Rate'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="text-center font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#8E8E88]">
+            Sanctuary Zen · {activeSourceShort} · Press Esc anytime to return
           </div>
         </div>
       )}

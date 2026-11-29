@@ -119,6 +119,86 @@ interface CheckInViewProps {
 const DEFAULT_MICRO_STATE =
   NEURAL_MICRO_STATES.find((s) => s.id === 'brain_fog') ?? NEURAL_MICRO_STATES[0];
 
+interface CircadianRitualPreset {
+  id: 'morning_deep_work' | 'afternoon_fog_lift' | 'calm_nerve_reset' | 'evening_wind_down';
+  label: string;
+  sublabel: string;
+  windowLabel: string;
+  microStateId: string;
+  targetState: TargetState;
+  durationMin: number;
+  genre: MusicGenreChoice;
+}
+
+const CIRCADIAN_RITUAL_PRESETS: CircadianRitualPreset[] = [
+  {
+    id: 'morning_deep_work',
+    label: 'Morning Deep Work',
+    sublabel: '45m · 15 Hz Flow',
+    windowLabel: 'Morning',
+    microStateId: 'calm_steady',
+    targetState: 'deep_flow',
+    durationMin: 45,
+    genre: 'deep_electronic',
+  },
+  {
+    id: 'afternoon_fog_lift',
+    label: 'Afternoon Fog Lift',
+    sublabel: '25m · 16 Hz Focus',
+    windowLabel: 'Afternoon',
+    microStateId: 'brain_fog',
+    targetState: 'alert_focus',
+    durationMin: 25,
+    genre: 'lofi_keys',
+  },
+  {
+    id: 'calm_nerve_reset',
+    label: 'Calm Nerve Reset',
+    sublabel: '15m · 0.10 Hz HRV',
+    windowLabel: 'Evening',
+    microStateId: 'anxious_racing',
+    targetState: 'calm_reset',
+    durationMin: 15,
+    genre: 'nature_rain',
+  },
+  {
+    id: 'evening_wind_down',
+    label: 'Evening Wind-Down',
+    sublabel: '30m · 6 Hz Theta',
+    windowLabel: 'Night',
+    microStateId: 'drowsy_bedtime',
+    targetState: 'sleep_winddown',
+    durationMin: 30,
+    genre: 'ambient_space',
+  },
+];
+
+function getCircadianRitualsOrdered(hour: number): {
+  activeId: CircadianRitualPreset['id'];
+  windowName: string;
+  ordered: CircadianRitualPreset[];
+} {
+  const activeId: CircadianRitualPreset['id'] =
+    hour >= 5 && hour < 12
+      ? 'morning_deep_work'
+      : hour >= 12 && hour < 17
+        ? 'afternoon_fog_lift'
+        : hour >= 17 && hour < 21
+          ? 'calm_nerve_reset'
+          : 'evening_wind_down';
+  const windowName =
+    activeId === 'morning_deep_work'
+      ? 'Morning Window'
+      : activeId === 'afternoon_fog_lift'
+        ? 'Afternoon Window'
+        : activeId === 'calm_nerve_reset'
+          ? 'Evening Window'
+          : 'Night Window';
+  const primary = CIRCADIAN_RITUAL_PRESETS.find((r) => r.id === activeId)!;
+  const rest = CIRCADIAN_RITUAL_PRESETS.filter((r) => r.id !== activeId);
+  return { activeId, windowName, ordered: [primary, ...rest] };
+}
+
 interface SpeechRecognitionInstance {
   lang: string;
   interimResults: boolean;
@@ -580,6 +660,76 @@ export function CheckInView({
     }
   };
 
+  const handleLaunchCircadianRitual = async (ritual: CircadianRitualPreset) => {
+    const micro =
+      NEURAL_MICRO_STATES.find((s) => s.id === ritual.microStateId) ?? DEFAULT_MICRO_STATE;
+    const coords = { energy: micro.energy, clarity: micro.clarity };
+
+    setSelectedMicroState(micro);
+    setCurrentState(micro.coreState);
+    setNeuralCoords(coords);
+    setBaselineScore(micro.defaultBaseline);
+    setTargetState(ritual.targetState);
+    setSelectedGoalSlug(ritual.targetState);
+    setTargetPicked(true);
+    setDurationMin(ritual.durationMin);
+    setGenreChoice(ritual.genre);
+    setStarting(true);
+
+    try {
+      const effectiveEnv: SessionEnvironment =
+        ritual.targetState === 'sleep_winddown' || ritual.targetState === 'calm_reset'
+          ? 'home_relax'
+          : effectiveRole === 'student'
+            ? 'study'
+            : 'office';
+      const ephemeralMode = !researchConsent;
+      const activeCuratedGoal = CURATED_GOAL_PRESETS.find((g) => g.slug === ritual.targetState);
+
+      await onLaunchUnifiedSession({
+        profileUpdate: {
+          id: profile?.id,
+          displayName: displayName.trim() || undefined,
+          age: effectiveAge,
+          gender: effectiveGender,
+          role: effectiveRole,
+          occupationLabel: occupationLabel.trim() || undefined,
+          texturePref: profile?.texturePref ?? 'warm_organic',
+          noiseSensitivity,
+          defaultDevice: 'headphones',
+          primaryChallenge:
+            micro.coreState === 'fatigued'
+              ? 'fatigue'
+              : micro.coreState === 'stressed' || micro.coreState === 'anxious'
+                ? 'stress'
+                : ritual.targetState === 'sleep_winddown'
+                  ? 'sleep'
+                  : 'distraction',
+          researchConsent,
+        },
+        ephemeralMode,
+        rawInputText: `${ritual.label} · ${micro.label} -> ${TARGET_LABELS[ritual.targetState]} for ${ritual.durationMin} min`,
+        currentState: micro.coreState,
+        microStateId: micro.id,
+        microStateLabel: micro.label,
+        arousalPct: coords.energy,
+        clarityPct: coords.clarity,
+        baselineScore: micro.defaultBaseline,
+        targetState: ritual.targetState,
+        customGoalSlug: activeCuratedGoal?.slug,
+        customGoalLabel: activeCuratedGoal?.label,
+        environment: effectiveEnv,
+        device: 'headphones',
+        durationMin: ritual.durationMin,
+        ageOverride: effectiveAge,
+        requestedGenre: ritual.genre,
+      });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const circadian = getCircadianRitualsOrdered(new Date().getHours());
   const totalBeats = isFirstVisit ? 4 : 3;
   const visibleStepNum = isFirstVisit ? beat : beat === 1 ? 1 : Math.max(1, beat - 1);
   const presetDurations = [15, 20, 30, 40, 60];
@@ -1003,6 +1153,58 @@ export function CheckInView({
           </div>
         )}
       </div>
+
+      {/* ===================================================================== */}
+      {/* 1-TAP CIRCADIAN QUICK RITUALS (Auto-ranked by local clock hour)       */}
+      {/* ===================================================================== */}
+      {beat === 1 && (
+        <div
+          data-testid="circadian-quick-rituals"
+          className="animate-rise glass-card w-full rounded-2xl p-3.5 sm:p-4 space-y-2.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.13em] neural-accent-text">
+              <Clock className="h-3.5 w-3.5" />
+              Circadian Quick Rituals · 1-Tap Launch
+            </span>
+            <span className="font-mono-tech text-[10px] text-[#8E8E88]">
+              {circadian.windowName}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {circadian.ordered.map((ritual) => {
+              const isNow = ritual.id === circadian.activeId;
+              return (
+                <button
+                  key={ritual.id}
+                  type="button"
+                  data-testid={`circadian-ritual-${ritual.id}`}
+                  disabled={starting}
+                  onClick={() => void handleLaunchCircadianRitual(ritual)}
+                  className={`flex flex-col justify-between gap-1 rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-60 ${
+                    isNow
+                      ? 'neural-active-surface text-[#F3F1EC]'
+                      : 'border-white/[0.08] bg-[#131417] text-[#D4D4CE] hover:border-white/25 hover:text-[#F3F1EC]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-mono-tech text-[9px] font-bold uppercase tracking-wider neural-accent-text">
+                      {isNow ? 'Now · Best Fit' : ritual.windowLabel}
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold leading-snug text-[#F3F1EC]">
+                    {ritual.label}
+                  </div>
+                  <div className="font-mono-tech text-[9.5px] text-[#8E8E88]">
+                    {ritual.sublabel}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ===================================================================== */}
       {/* BEAT 1: WELCOME & NEURAL IDENTITY PROFILE (First-time visitors only) */}
