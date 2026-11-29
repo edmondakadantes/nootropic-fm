@@ -149,6 +149,71 @@ test('Headless Edge E2E: Circadian Quick Rituals, Cymatic 60fps + reduced-motion
               safetyWarnings: [],
               audioSource: 'generative_live',
               fallbackCoreGenre: 'nature_rain',
+              executableSpec: {
+                id: 'woods-2024-am-attention',
+                shortLabel: 'Woods 2024',
+                studyRef: {
+                  title: 'Rapid modulation in music supports attention',
+                  authors: 'Woods, K. J. P.',
+                  year: '2024',
+                  journal: 'Communications Biology',
+                  url: 'https://doi.org/10.1038/s42003-024-07026-3',
+                  doi: '10.1038/s42003-024-07026-3',
+                  source: 'core',
+                },
+                abstractExcerpt: 'Rapid AM supports attention.',
+                compilerMode: 'verified_ground_truth',
+                compliancePct: 100,
+                evidenceMap: [],
+                entrainment: isCalm
+                  ? {
+                      type: 'amplitude_modulation',
+                      frequencyHz: 10,
+                      startFrequencyHz: 12,
+                      modulationBandHz: [190, 3800],
+                      modulationDepth: 0.24,
+                      waveform: 'raised_cosine',
+                      phaseOffsetDeg: 24,
+                      hrvBreathHz: 0.1,
+                    }
+                  : {
+                      type: 'amplitude_modulation',
+                      frequencyHz: 16,
+                      startFrequencyHz: 10,
+                      modulationBandHz: [190, 4500],
+                      modulationDepth: 0.36,
+                      waveform: 'sine',
+                      phaseOffsetDeg: 24,
+                      isoBridge: {
+                        stabilizeHz: 10,
+                        stabilizeDurationSec: 180,
+                        rampDurationSec: 60,
+                        stabilizeEffectScale: 0.58,
+                      },
+                    },
+                music: {
+                  defaultCarrierMode: 'studio_library',
+                  bpm: isCalm ? 66 : 90,
+                  tonalMode: 'suspended',
+                  tuningA4Hz: 440,
+                  rootMidi: 48,
+                  percussion: 'none',
+                  density: 0.4,
+                  brightness: 0.5,
+                  spectralLowPassHz: 2200,
+                  instrumentPalette: 'warm_pads',
+                  vibeTags: [],
+                  lyriaWeightedPrompts: [],
+                },
+                noise: { color: isCalm ? 'soft_rain' : 'pink', snrDb: -20 },
+                protocol: {
+                  recommendedDurationMin: parsed.durationMin || 15,
+                  targetState: parsed.targetState || 'calm_reset',
+                  requiresHeadphones: true,
+                  drivingSafe: false,
+                  safetyNotes: [],
+                },
+              },
               personalizationSummary: ['Headphones'],
               formulaIngredients: [{ role: 'Layer 1', compound: 'AM', dose: '10 Hz', evidenceTag: 'Woods 2024' }],
               rationale: 'Calibrated session.',
@@ -320,6 +385,22 @@ test('Headless Edge E2E: Circadian Quick Rituals, Cymatic 60fps + reduced-motion
     await evalJs(`document.querySelector('[data-testid="viz-mode-spectrum"]').click()`);
     await new Promise((r) => setTimeout(r, 200));
     assert.equal(await evalJs(`Boolean(document.querySelector('canvas[aria-label*="36-band"]'))`), true);
+    await sendCdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await new Promise((r) => setTimeout(r, 350));
+    const sampleSpectrumHash = () => evalJs(`(() => {
+      const c = document.querySelector('canvas[aria-label*="36-band"]');
+      const ctx = c.getContext('2d');
+      const startY = Math.floor(c.height * 0.25);
+      const data = ctx.getImageData(0, startY, c.width, c.height - startY).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 19) sum = (sum + data[i] * ((i % 7) + 1)) % 1000000007;
+      return sum;
+    })()`);
+    const s1 = await sampleSpectrumHash();
+    await new Promise((r) => setTimeout(r, 280));
+    const s2 = await sampleSpectrumHash();
+    assert.equal(s1, s2, 'Studio Spectrum must also freeze under prefers-reduced-motion: reduce');
+    await sendCdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
     await evalJs(`document.querySelector('[data-testid="viz-mode-cymatic"]').click()`);
 
     // 4. Live Mind Steering paddles update telemetry immediately even while paused
@@ -355,6 +436,13 @@ test('Headless Edge E2E: Circadian Quick Rituals, Cymatic 60fps + reduced-motion
       return Math.round(card.getBoundingClientRect().right - lbl.getBoundingClientRect().right);
     })()`);
     assert.ok(zenPhaseMargin >= 12, `Zen phase label must have breathing room on 375px (margin=${zenPhaseMargin}px)`);
+    const hrvSyncMatch = await evalJs(`(() => {
+      const overlay = document.querySelector('[data-testid="sanctuary-zen-overlay"]');
+      const canvasPhase = overlay.querySelector('canvas')?.getAttribute('data-breath-phase');
+      const labelTxt = (overlay.querySelector('[data-testid="zen-phase-label"]')?.textContent || '').toLowerCase();
+      return Boolean(canvasPhase && (canvasPhase === 'inhale' || canvasPhase === 'exhale') && labelTxt.includes(canvasPhase));
+    })()`);
+    assert.equal(hrvSyncMatch, true, 'Cymatic canvas breath phase must match Zen transport HRV phase');
     await sendCdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
     await waitUntil(`!document.querySelector('[data-testid="sanctuary-zen-overlay"]')`);
 
@@ -365,6 +453,26 @@ test('Headless Edge E2E: Circadian Quick Rituals, Cymatic 60fps + reduced-motion
     assert.match(logTxt, /Anxious \/ Racing Mind/);
     assert.match(logTxt, /Calm & Stress Reset/);
     assert.ok(!/10 Hz\s*·\s*10 Hz/i.test(logTxt), 'Must not duplicate Hz suffix');
+
+    // 7. Focus Iso-Bridge (10 Hz stabilizer) must NOT falsely activate 5s breath guide and must fit 375px Zen cleanly
+    await cdpResetAndCheckFocus();
+    async function cdpResetAndCheckFocus() {
+      await sendCdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: false });
+      await sendCdp('Page.navigate', { url: `http://127.0.0.1:${port}/` });
+      await waitUntil(`Boolean(document.querySelector('[data-testid="circadian-ritual-afternoon_fog_lift"]'))`);
+      await evalJs(`document.querySelector('[data-testid="circadian-ritual-afternoon_fog_lift"]').click()`);
+      await waitUntil(`Boolean(Array.from(document.querySelectorAll('button')).find(b => /^skip/i.test((b.textContent||'').trim())) || document.querySelector('[data-testid="mind-shift-flight-deck"]'))`);
+      await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /^skip/i.test((b.textContent||'').trim()))?.click()`);
+      await waitUntil(`Boolean(document.querySelector('[data-testid="mind-shift-flight-deck"]'))`);
+      await evalJs(`Array.from(document.querySelectorAll('button')).find(b => /apply layers/i.test(b.textContent||''))?.click()`);
+      await waitUntil(`Boolean(document.querySelector('[data-testid="toggle-zen-mode"]'))`);
+      await evalJs(`document.querySelector('[data-testid="toggle-zen-mode"]').click()`);
+      await waitUntil(`Boolean(document.querySelector('[data-testid="sanctuary-zen-overlay"]'))`);
+      const focusBreathPhase = await evalJs(`document.querySelector('[data-testid="sanctuary-zen-overlay"] canvas')?.getAttribute('data-breath-phase')`);
+      assert.equal(focusBreathPhase, 'none', 'Focus Iso-Bridge session (10 Hz stabilizer) must not render calming breath guide');
+      const isoPlayBottom = await evalJs(`Math.round(document.querySelector('[data-testid="sanctuary-zen-overlay"] button[aria-label="Play"], [data-testid="sanctuary-zen-overlay"] button[aria-label="Pause"]').getBoundingClientRect().bottom)`);
+      assert.ok(isoPlayBottom <= 812, `Iso-Bridge Zen Play/Pause must fit above fold on 375x812 (bottom=${isoPlayBottom})`);
+    }
 
     ws.close();
   } finally {

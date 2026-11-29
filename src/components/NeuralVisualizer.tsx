@@ -12,6 +12,9 @@ interface NeuralVisualizerProps {
   themeMode?: 'daylight' | 'night';
   mood?: FieldMood;
   isCalmSession?: boolean;
+  elapsedSec?: number;
+  hrvBreathPhase?: 'inhale' | 'exhale' | null;
+  hrvBreathProgress?: number;
   defaultMode?: VisualizerMode;
   variant?: 'studio' | 'zen';
 }
@@ -34,15 +37,37 @@ export function NeuralVisualizer({
   themeMode = 'night',
   mood = 'default',
   isCalmSession = false,
+  elapsedSec = 0,
+  hrvBreathPhase = null,
+  hrvBreathProgress = 0,
   defaultMode = 'cymatic',
   variant = 'studio',
 }: NeuralVisualizerProps) {
   const [vizMode, setVizMode] = useState<VisualizerMode>(defaultMode);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const redrawRef = useRef<() => void>(() => {});
+  const elapsedAnchorRef = useRef({
+    sec: elapsedSec,
+    playing: isPlaying,
+    atMs: typeof performance !== 'undefined' ? performance.now() : 0,
+  });
+  if (
+    elapsedAnchorRef.current.sec !== elapsedSec ||
+    elapsedAnchorRef.current.playing !== isPlaying
+  ) {
+    elapsedAnchorRef.current = {
+      sec: elapsedSec,
+      playing: isPlaying,
+      atMs: typeof performance !== 'undefined' ? performance.now() : 0,
+    };
+  }
   const liveRef = useRef({
     themeMode,
     mood,
     isCalmSession,
+    elapsedSec,
+    hrvBreathPhase,
+    hrvBreathProgress,
     safetyMode,
     modulationHz,
     isPlaying,
@@ -53,6 +78,9 @@ export function NeuralVisualizer({
     themeMode,
     mood,
     isCalmSession,
+    elapsedSec,
+    hrvBreathPhase,
+    hrvBreathProgress,
     safetyMode,
     modulationHz,
     isPlaying,
@@ -135,12 +163,12 @@ export function NeuralVisualizer({
       ctx.lineTo(padLeft + plotW, padTop + plotH + 0.5);
       ctx.stroke();
 
-      const hasAudio = playing && engine.getFrequencyData(freqData);
+      const hasAudio = !prefersReducedMotion && playing && engine.getFrequencyData(freqData);
       const slotW = plotW / BAND_COUNT;
       const barW = Math.max(2, Math.floor(slotW * 0.68));
       const offsetX = Math.floor((slotW - barW) / 2);
 
-      let anyMoving = playing;
+      let anyMoving = !prefersReducedMotion && playing;
 
       for (let b = 0; b < BAND_COUNT; b++) {
         const normBand = b / (BAND_COUNT - 1);
@@ -157,29 +185,35 @@ export function NeuralVisualizer({
           target = Math.min(1, sum / (Math.max(1, count) * 235));
         }
 
-        if (target >= bandLevels[b]) {
+        if (prefersReducedMotion) {
+          bandLevels[b] = 0;
+          peakCaps[b] = 0;
+          peakHoldTicks[b] = 0;
+        } else if (target >= bandLevels[b]) {
           bandLevels[b] = bandLevels[b] + (target - bandLevels[b]) * 0.45;
         } else {
           bandLevels[b] = bandLevels[b] * 0.86;
           if (bandLevels[b] < 0.004) bandLevels[b] = 0;
         }
 
-        if (bandLevels[b] >= peakCaps[b]) {
-          peakCaps[b] = bandLevels[b];
-          peakHoldTicks[b] = 18;
-        } else if (peakHoldTicks[b] > 0) {
-          peakHoldTicks[b]--;
-        } else {
-          peakCaps[b] = Math.max(bandLevels[b], peakCaps[b] * 0.91);
-          if (peakCaps[b] < 0.004) peakCaps[b] = 0;
-        }
+        if (!prefersReducedMotion) {
+          if (bandLevels[b] >= peakCaps[b]) {
+            peakCaps[b] = bandLevels[b];
+            peakHoldTicks[b] = 18;
+          } else if (peakHoldTicks[b] > 0) {
+            peakHoldTicks[b]--;
+          } else {
+            peakCaps[b] = Math.max(bandLevels[b], peakCaps[b] * 0.91);
+            if (peakCaps[b] < 0.004) peakCaps[b] = 0;
+          }
 
-        if (bandLevels[b] > 0.004 || peakCaps[b] > 0.004) {
-          anyMoving = true;
+          if (bandLevels[b] > 0.004 || peakCaps[b] > 0.004) {
+            anyMoving = true;
+          }
         }
 
         const x = Math.round(padLeft + b * slotW + offsetX);
-        const levelH = Math.max(playing ? 2 : 0, Math.round(bandLevels[b] * plotH));
+        const levelH = Math.max(!prefersReducedMotion && playing ? 2 : 0, Math.round(bandLevels[b] * plotH));
 
         if (levelH > 0) {
           const yTop = padTop + plotH - levelH;
@@ -338,16 +372,25 @@ export function NeuralVisualizer({
       const cy = height * 0.53;
       const maxR = Math.min(width, height) * (variant === 'zen' ? 0.40 : 0.36);
 
-      // Coherent 5s In / 5s Out optical breathing guide on calming/sleep sessions
+      // Coherent 5s In / 5s Out optical breathing guide synced to PsychoacousticEngine's session clock
       let breathProgress = 0.5;
       let breathIsInhale = true;
       if (calmSession) {
+        const anchor = elapsedAnchorRef.current;
+        const liveElapsedSec =
+          playing && !prefersReducedMotion
+            ? anchor.sec + Math.min(0.99, Math.max(0, (nowMs - anchor.atMs) / 1000))
+            : anchor.sec;
+        const cycleSec = liveElapsedSec % 10;
+        const halfSec = liveElapsedSec % 5;
+        const curHrvPhase = liveRef.current.hrvBreathPhase;
+        breathIsInhale = curHrvPhase ? curHrvPhase === 'inhale' : cycleSec < 5;
         if (prefersReducedMotion || !playing) {
           breathProgress = 0.55;
         } else {
-          const cycleSec = (nowMs / 1000) % 10;
-          breathIsInhale = cycleSec < 5;
-          const phaseNorm = breathIsInhale ? cycleSec / 5 : (10 - cycleSec) / 5;
+          const phaseNorm = breathIsInhale
+            ? Math.min(1, Math.max(0, halfSec / 5))
+            : Math.min(1, Math.max(0, 1 - halfSec / 5));
           breathProgress = 0.5 - 0.5 * Math.cos(Math.PI * phaseNorm);
         }
       }
@@ -533,17 +576,20 @@ export function NeuralVisualizer({
 
       ctx.restore();
 
-      if (keepLooping || (!prefersReducedMotion && (playing || smoothBass > 0.005))) {
+      if (!prefersReducedMotion && (keepLooping || playing || smoothBass > 0.005)) {
         rafId = requestAnimationFrame(draw);
       }
     };
 
+    const scheduleRedraw = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(draw);
+    };
+    redrawRef.current = scheduleRedraw;
+
     const themeObserver =
       typeof MutationObserver !== 'undefined' && typeof document !== 'undefined'
-        ? new MutationObserver(() => {
-            cancelAnimationFrame(rafId);
-            rafId = requestAnimationFrame(draw);
-          })
+        ? new MutationObserver(scheduleRedraw)
         : null;
     themeObserver?.observe(document.documentElement, {
       attributes: true,
@@ -552,11 +598,16 @@ export function NeuralVisualizer({
 
     rafId = requestAnimationFrame(draw);
     return () => {
+      redrawRef.current = () => {};
       cancelAnimationFrame(rafId);
       themeObserver?.disconnect();
       motionQuery?.removeEventListener?.('change', onMotionChange);
     };
-  }, [engine, isPlaying, safetyMode, modulationHz, themeMode, mood, isCalmSession, vizMode, variant]);
+  }, [engine]);
+
+  useEffect(() => {
+    redrawRef.current();
+  }, [isPlaying, safetyMode, modulationHz, themeMode, mood, isCalmSession, vizMode, variant]);
 
   const isDay =
     themeMode === 'daylight' ||
@@ -605,6 +656,12 @@ export function NeuralVisualizer({
 
       <canvas
         ref={canvasRef}
+        data-viz-mode={vizMode}
+        data-breath-phase={
+          isCalmSession
+            ? (hrvBreathPhase ?? ((elapsedSec % 10) < 5 ? 'inhale' : 'exhale'))
+            : 'none'
+        }
         className={`${
           variant === 'zen' ? 'h-56 sm:h-72' : 'h-28 sm:h-32'
         } w-full rounded-xl border ${

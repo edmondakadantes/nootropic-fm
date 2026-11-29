@@ -1659,6 +1659,13 @@ export function PlayerView({
     engineRef.current?.adjustModDepth(clamped);
     if (engineRef.current && audioStarted) {
       setTelemetry(engineRef.current.updateElapsed(elapsedRef.current));
+    } else {
+      setTelemetry((prev) => ({
+        ...prev,
+        currentModDepth: Number(
+          Math.min(0.85, Math.max(0.05, recommendation.params.modulationDepth * clamped)).toFixed(2)
+        ),
+      }));
     }
     if (delta !== 0) {
       setAdjustments((prev) => [...prev, { atSec: elapsedRef.current, control: 'modulation', delta }]);
@@ -2969,11 +2976,10 @@ export function PlayerView({
                 modulationHz={telemetry.currentModHz}
                 themeMode={themeMode}
                 mood={effectiveMood}
-                isCalmSession={
-                  isCalmOrSleepGoal ||
-                  telemetry.hrvActive ||
-                  (telemetry.currentModHz > 0 && telemetry.currentModHz <= 10.5)
-                }
+                isCalmSession={isCalmOrSleepGoal || telemetry.hrvActive}
+                elapsedSec={elapsedSec}
+                hrvBreathPhase={telemetry.hrvBreathPhase}
+                hrvBreathProgress={telemetry.hrvBreathProgress}
               />
             </>
           )}
@@ -3428,11 +3434,10 @@ export function PlayerView({
                 modulationHz={telemetry.currentModHz}
                 themeMode={themeMode}
                 mood={effectiveMood}
-                isCalmSession={
-                  isCalmOrSleepGoal ||
-                  telemetry.hrvActive ||
-                  (telemetry.currentModHz > 0 && telemetry.currentModHz <= 10.5)
-                }
+                isCalmSession={isCalmOrSleepGoal || telemetry.hrvActive}
+                elapsedSec={elapsedSec}
+                hrvBreathPhase={telemetry.hrvBreathPhase}
+                hrvBreathProgress={telemetry.hrvBreathProgress}
                 defaultMode="cymatic"
                 variant="zen"
               />

@@ -218,7 +218,11 @@ function MindShiftFlightLogCard({
           <div className="font-mono-tech text-[9.5px] uppercase tracking-wider text-[#8E8E88]">
             State Shift
           </div>
-          <div className="font-mono-tech mt-0.5 whitespace-nowrap text-sm font-bold text-[#34D399]">
+          <div
+            className={`font-mono-tech mt-0.5 whitespace-nowrap text-sm font-bold ${
+              shiftDelta < 0 ? 'text-rose-300' : 'text-[#34D399]'
+            }`}
+          >
             {baselineScore} → {postScore} (Δ {shiftDelta >= 0 ? `+${shiftDelta}` : shiftDelta})
           </div>
           <div className="text-[10px] text-[#8E8E88]">
