@@ -341,6 +341,8 @@ export function DebriefView({
   const [claimingProfile, setClaimingProfile] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const [claimedProfile, setClaimedProfile] = useState<UserProfile | null>(null);
+  const [claimedSyncCode, setClaimedSyncCode] = useState<string | null>(null);
+  const [claimFeedbackSynced, setClaimFeedbackSynced] = useState(false);
   const [disclosure, setDisclosure] = useState(() =>
     computeDisclosurePrompts({ profile, syncCode })
   );
@@ -383,10 +385,47 @@ export function DebriefView({
         acousticParams: claimSnapshot.acousticParams,
         citedStudyIds: claimSnapshot.citedStudyIds,
         isCompleted: actualDurationSec >= 300 || actualDurationSec >= plannedDurationMin * 60 * 0.75,
+        sourceSessionId: sessionId,
       });
       saveStoredProfileAuth(res.profile.id, res.profileToken, res.syncCode);
       setClaimedProfile(res.profile);
+      setClaimedSyncCode(res.syncCode);
       onProfileClaimed?.(res);
+      try {
+        const debriefRes = await api.submitDebrief({
+          sessionId: res.sessionId,
+          actualDurationSec,
+          postScore,
+          workedRating,
+          feedbackTags: selectedTags,
+          liveAdjustments,
+          notes,
+          pvtPreMs,
+          pvtPostMs,
+          pvtLapsesPre,
+          pvtLapsesPost,
+          pvtPreInvRt,
+          pvtPostInvRt,
+          pvtTrialCount: pvtPostTrials ?? pvtTrialCount,
+          pvtRefreshHz,
+          pvtDecileSpreadMs,
+          blindingGuess,
+          tappingCvPct,
+          tappingMeanItiMs,
+          hrvRmssdMs,
+          hrvLfRatio,
+          activeTrackKey,
+          studySpecId,
+          studyTitle,
+          entrainmentType,
+          frequencyHz,
+        });
+        setLearningUpdate(debriefRes.learningUpdate);
+        onLearningApplied?.(debriefRes.learningUpdate);
+        setClaimFeedbackSynced(true);
+      } catch {
+        // Profile and session remain saved even if optional debrief sync fails
+      }
     } catch (err) {
       setClaimError(err instanceof Error ? err.message : 'Could not save profile right now.');
     } finally {
@@ -751,7 +790,37 @@ export function DebriefView({
           )}
 
           {(claimedProfile || profile) && (
-            <ReferralPanel profile={claimedProfile ?? profile} />
+            <div className="space-y-3">
+              {claimedProfile && (
+                <div
+                  data-testid="post-session-claim-success"
+                  className="rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-3 text-left text-xs text-[#F3F1EC] space-y-1"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-[#34D399]">
+                    <span>
+                      Anonymous Profile Saved
+                      {claimedProfile.foundingMemberNumber
+                        ? ` · Founding Member #${claimedProfile.foundingMemberNumber}`
+                        : ''}
+                    </span>
+                    {claimedSyncCode && (
+                      <code className="font-mono-tech rounded border border-emerald-400/35 bg-[#0B0C0E] px-2 py-0.5 text-[11px] text-[#34D399]">
+                        {claimedSyncCode}
+                      </code>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#D4D4CE]">
+                    {claimedProfile.proUntil
+                      ? `Free Founding Beta Pro active until ${new Date(claimedProfile.proUntil).toLocaleDateString()}.`
+                      : 'Free Founding Beta Pro active.'}{' '}
+                    {claimFeedbackSynced
+                      ? 'Your session rating & feedback have been synced to your adaptive model.'
+                      : 'Your session is saved to your anonymous Sync Pass.'}
+                  </p>
+                </div>
+              )}
+              <ReferralPanel profile={claimedProfile ?? profile} />
+            </div>
           )}
         </div>
       </div>

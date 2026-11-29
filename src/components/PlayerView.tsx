@@ -386,7 +386,7 @@ export function PlayerView({
   const [pvtPreInvRt, setPvtPreInvRt] = useState<number | null>(null);
   const [pvtPreTrials, setPvtPreTrials] = useState<number | null>(null);
   const [previewLocked, setPreviewLocked] = useState<boolean>(() => {
-    if (isPro) return false;
+    if (isPro || foundingBetaActive) return false;
     const limit = FREE_PREVIEW_LIMIT_SEC + (hasClaimedShareBonusToday() ? SHARE_BONUS_SEC : 0);
     return readDailyFreeUsage().usedSec >= limit;
   });
@@ -675,7 +675,7 @@ export function PlayerView({
     setClaimedSyncCode(null);
     setClaimError(null);
     const limit = FREE_PREVIEW_LIMIT_SEC + (hasClaimedShareBonusToday() ? SHARE_BONUS_SEC : 0);
-    setPreviewLocked(!isPro && readDailyFreeUsage().usedSec >= limit);
+    setPreviewLocked(!isBetaUnlimited && readDailyFreeUsage().usedSec >= limit);
     setUnlockError(null);
     setLayerMonitor(initialCarrier === 'pure_stimulus' ? 'science_only' : 'full_mix');
     const isCalmGoal =
@@ -707,13 +707,13 @@ export function PlayerView({
     activeElapsedMsRef.current = 0;
     lastCheckpointSecRef.current = 0;
     setElapsedSec(0);
-  }, [recommendation.sessionId, recommendation.ephemeralMode, initialCarrier, isPro]);
+  }, [recommendation.sessionId, recommendation.ephemeralMode, initialCarrier, isBetaUnlimited]);
 
   useEffect(() => {
-    if (isPro && previewLocked) {
+    if (isBetaUnlimited && previewLocked) {
       setPreviewLocked(false);
     }
-  }, [isPro, previewLocked]);
+  }, [isBetaUnlimited, previewLocked]);
 
   useEffect(() => {
     onPlayingChange?.(isPlaying);
@@ -773,7 +773,7 @@ export function PlayerView({
         const latestUsage = readDailyFreeUsage();
         const currentLimit =
           FREE_PREVIEW_LIMIT_SEC + (hasClaimedShareBonusToday() ? SHARE_BONUS_SEC : 0);
-        if (!isPro && latestUsage.usedSec >= currentLimit) {
+        if (!isBetaUnlimited && latestUsage.usedSec >= currentLimit) {
           dailyFreeUsedRef.current = latestUsage.usedSec;
           dailyLyriaUsedRef.current = latestUsage.lyriaSec;
           setDailyFreeUsedSec(latestUsage.usedSec);
@@ -1204,10 +1204,10 @@ export function PlayerView({
       window.clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [isPlaying, isPro, effectiveFreeLimitSec, plannedSec, liveSessionId, isEphemeral, onFinishToDebrief]);
+  }, [isPlaying, isPro, isBetaUnlimited, effectiveFreeLimitSec, plannedSec, liveSessionId, isEphemeral, onFinishToDebrief]);
 
   const togglePlay = async () => {
-    if (!isPro && (previewLocked || dailyFreeUsedRef.current >= effectiveFreeLimitSec)) {
+    if (!isBetaUnlimited && (previewLocked || dailyFreeUsedRef.current >= effectiveFreeLimitSec)) {
       setPreviewLocked(true);
       return;
     }
@@ -1432,7 +1432,7 @@ export function PlayerView({
   };
 
   const handleLayerMonitorChange = async (nextMode: LayerMonitorMode) => {
-    if (!isPro && previewLocked) {
+    if (!isBetaUnlimited && previewLocked) {
       return;
     }
     setLayerMonitor(nextMode);
@@ -1473,7 +1473,7 @@ export function PlayerView({
   };
 
   const handleCarrierSwitch = async (nextMode: CarrierEngineMode) => {
-    if (!isPro && previewLocked) {
+    if (!isBetaUnlimited && previewLocked) {
       return;
     }
     if (
@@ -1496,7 +1496,7 @@ export function PlayerView({
       engineRef.current?.stopVoiceConcierge(0.15);
     }
     if (nextMode === 'lyria_realtime') {
-      if (!isPro && dailyLyriaUsedRef.current >= FREE_LYRIA_PREVIEW_SEC) {
+      if (!isBetaUnlimited && dailyLyriaUsedRef.current >= FREE_LYRIA_PREVIEW_SEC) {
         setLyriaNotice(
           "Today's 90s Endless Stream preview is complete — playing Studio Mix seamlessly. Start your 7-Day Free Trial ($0 today) for unlimited Endless Stream."
         );
@@ -1781,6 +1781,7 @@ export function PlayerView({
         acousticParams: recommendation.params,
         citedStudyIds: recommendation.arm.studyIds,
         isCompleted: elapsedRef.current >= 300,
+        sourceSessionId: liveSessionId,
       });
       saveStoredProfileAuth(res.profile.id, res.profileToken, res.syncCode);
       setLiveSessionId(res.sessionId);
@@ -2326,7 +2327,7 @@ export function PlayerView({
               </p>
             </div>
 
-            {!isPro && (
+            {!isBetaUnlimited ? (
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 <button
                   type="button"
@@ -2358,7 +2359,14 @@ export function PlayerView({
                   </button>
                 )}
               </div>
-            )}
+            ) : !isPro && foundingBetaActive ? (
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-1 font-mono-tech text-[10px] font-semibold text-[#34D399]">
+                  <Sparkles className="h-3 w-3" />
+                  Founding Beta · Pro Unlocked
+                </span>
+              </div>
+            ) : null}
           </div>
 
           {/* Voice Concierge Whisper Strip */}

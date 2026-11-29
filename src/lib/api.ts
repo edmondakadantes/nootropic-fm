@@ -571,6 +571,7 @@ export const api = {
     acousticParams: AcousticParams;
     citedStudyIds: string[];
     isCompleted?: boolean;
+    sourceSessionId?: string;
   }) => {
     const attr = getStoredAttribution();
     return apiFetch<{

@@ -55,6 +55,7 @@ import {
   type MusicGenreChoice,
   type NoiseSensitivity,
   type OutputDevice,
+  type ProtocolRecommendation,
   type SessionEnvironment,
   type SessionRecord,
   type TargetState,
@@ -62,6 +63,8 @@ import {
   type UserProfile,
   type UserRole,
 } from '../../shared/types';
+import { primeGestureAudioContext } from '../audio/PsychoacousticEngine';
+import { buildInstantQuickTryRecommendation } from '../lib/quickTryProtocols';
 import type { FieldMood } from './AmbientField';
 import { NeuralCompassSelector, NeuralTrajectoryPreview } from './NeuralCompass';
 import { NeuralFingerprintSigil } from './NeuralFingerprintPass';
@@ -93,6 +96,7 @@ interface CheckInViewProps {
   onMoodChange?: (mood: FieldMood) => void;
   onOpenSoundSystems?: () => void;
   onBackToStudio?: () => void;
+  onDirectLaunch?: (rec: ProtocolRecommendation) => void;
   onLaunchUnifiedSession: (payload: {
     profileUpdate?: Partial<UserProfile>;
     ephemeralMode: boolean;
@@ -234,6 +238,7 @@ export function CheckInView({
   onMoodChange,
   onOpenSoundSystems,
   onBackToStudio,
+  onDirectLaunch,
   onLaunchUnifiedSession,
 }: CheckInViewProps) {
   const onboardingComplete = isProfileOnboardingComplete(profile) && !forceFreshStep1;
@@ -744,8 +749,19 @@ export function CheckInView({
     }
   };
 
-  const handleStartDeepWorkFocus = () =>
-    handleLaunchCircadianRitual({
+  const handleStartDeepWorkFocus = () => {
+    if (onDirectLaunch) {
+      primeGestureAudioContext();
+      const rec = buildInstantQuickTryRecommendation('focus_lofi', profile);
+      rec.plannedDurationMin = 25;
+      if (rec.executableSpec) {
+        rec.executableSpec.protocol.recommendedDurationMin = 25;
+      }
+      rec.ephemeralMode = !profile || !profile.researchConsent;
+      onDirectLaunch(rec);
+      return;
+    }
+    return handleLaunchCircadianRitual({
       id: 'deep_work_focus_25m',
       label: 'Start 25-min Deep Work Focus',
       sublabel: '25m · 16 Hz Focus Lock',
@@ -755,6 +771,7 @@ export function CheckInView({
       durationMin: 25,
       genre: 'lofi_keys',
     });
+  };
 
   const circadian = getCircadianRitualsOrdered(new Date().getHours());
   const totalBeats = isFirstVisit ? 4 : 3;
@@ -1261,7 +1278,11 @@ export function CheckInView({
             {profile?.planTier === 'pro' ? (
               <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-[#0A1411] px-2 py-0.5 font-mono-tech text-[10px] font-bold text-[#34D399]">
                 <ShieldCheck className="h-3 w-3" />
-                PRO Lifetime Active
+                {profile.proSource === 'founding_beta' && profile.proUntil
+                  ? `Founding Beta Pro · Free until ${new Date(profile.proUntil).toLocaleDateString()}`
+                  : profile.proUntil
+                    ? `Pro Active · Until ${new Date(profile.proUntil).toLocaleDateString()}`
+                    : 'PRO Lifetime Active'}
               </span>
             ) : (
               <button

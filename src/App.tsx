@@ -376,11 +376,11 @@ export default function App() {
       const deepTarget = searchParams.get('target');
       const deepDuration = searchParams.get('duration');
 
-      if (billingStatus || deepView || deepLaunch || deepTarget || deepDuration) {
+      if (billingStatus || (deepView && deepView !== 'admin') || deepLaunch || deepTarget || deepDuration) {
         const cleaned = new URLSearchParams(window.location.search);
         cleaned.delete('billing');
         cleaned.delete('session_id');
-        cleaned.delete('view');
+        if (deepView !== 'admin') cleaned.delete('view');
         cleaned.delete('launch');
         cleaned.delete('target');
         cleaned.delete('duration');
@@ -562,6 +562,71 @@ export default function App() {
   const handleLaunchDirectRecommendation = useCallback(
     (rec: ProtocolRecommendation) => {
       setErrorBanner(null);
+      if (
+        profile &&
+        !privacy.ephemeralMode &&
+        rec.sessionId.startsWith('eph_') &&
+        !rec.sessionId.startsWith('eph_study_')
+      ) {
+        void (async () => {
+          try {
+            const { recommendation } = await api.startProtocol({
+              profileId: profile.id,
+              ephemeralMode: false,
+              rawInputText: `1-Click Quick Launch -> ${rec.targetState} (${rec.plannedDurationMin}m)`,
+              currentState: rec.currentState,
+              microStateId: rec.microStateId,
+              microStateLabel: rec.microStateLabel,
+              arousalPct: rec.arousalPct,
+              clarityPct: rec.clarityPct,
+              baselineScore: rec.baselineScore,
+              targetState: rec.targetState,
+              customGoalSlug: rec.customGoalSlug,
+              customGoalLabel: rec.customGoalLabel,
+              environment: rec.environment,
+              device: rec.device,
+              durationMin: rec.plannedDurationMin,
+              requestedGenre: rec.params.genre,
+            });
+            setActiveRec(recommendation);
+            setPlayerLaunched(true);
+            setSessionDisplay('full');
+            setPlayerSnapshot(null);
+            setFieldMood(
+              moodFromTarget(
+                recommendation.environment,
+                recommendation.targetState,
+                recommendation.params.genre,
+                recommendation.customGoalSlug
+              )
+            );
+            setScreen('player');
+          } catch {
+            const fallbackRec: ProtocolRecommendation = { ...rec, ephemeralMode: true };
+            setActiveRec(fallbackRec);
+            setPlayerLaunched(true);
+            setSessionDisplay('full');
+            setPlayerSnapshot(null);
+            setFieldMood(
+              moodFromTarget(
+                fallbackRec.environment,
+                fallbackRec.targetState,
+                fallbackRec.params.genre,
+                fallbackRec.customGoalSlug
+              )
+            );
+            setScreen('player');
+            void api
+              .trackFunnelEvent({
+                eventType: 'session_start',
+                profileId: profile?.id,
+                sessionId: fallbackRec.sessionId,
+              })
+              .catch(() => {});
+          }
+        })();
+        return;
+      }
       setActiveRec(rec);
       setPlayerLaunched(true);
       setSessionDisplay('full');
@@ -570,8 +635,15 @@ export default function App() {
         moodFromTarget(rec.environment, rec.targetState, rec.params.genre, rec.customGoalSlug)
       );
       setScreen('player');
+      void api
+        .trackFunnelEvent({
+          eventType: 'session_start',
+          profileId: profile?.id,
+          sessionId: rec.sessionId,
+        })
+        .catch(() => {});
     },
-    [moodFromTarget]
+    [moodFromTarget, privacy.ephemeralMode, profile]
   );
 
   const handleInstantHeroPlay = useCallback(
@@ -1432,6 +1504,7 @@ export default function App() {
                 setFieldMood('default');
                 setScreen('studio_home');
               }}
+              onDirectLaunch={handleLaunchDirectRecommendation}
               onLaunchUnifiedSession={handleLaunchUnifiedSession}
             />
           </Suspense>
@@ -1519,6 +1592,9 @@ export default function App() {
               onProfileClaimed={(claimed) => {
                 setProfile(claimed.profile);
                 setSyncCode(claimed.syncCode);
+                setDebriefContext((prev) =>
+                  prev ? { ...prev, sessionId: claimed.sessionId, ephemeralMode: false } : prev
+                );
               }}
               onUpgradePro={() => setShowProModal(true)}
               onOpenOnboarding={() => {

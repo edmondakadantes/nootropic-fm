@@ -333,7 +333,13 @@ export function SystemPillDrawer({
               <span className="inline-flex items-center gap-2">
                 <Crown className="h-4 w-4 shrink-0" />
                 <span>
-                  {isPro ? 'NootropicFM Pro Active (Unlimited)' : 'Unlock Pro · 7-Day Free Trial ($59/yr)'}
+                  {isPro
+                    ? profile?.proSource === 'founding_beta' && profile?.proUntil
+                      ? `Founding Beta Pro · Free until ${new Date(profile.proUntil).toLocaleDateString()}`
+                      : profile?.proUntil
+                        ? `NootropicFM Pro Active · Until ${new Date(profile.proUntil).toLocaleDateString()}`
+                        : 'NootropicFM Pro Active (Unlimited)'
+                    : 'Unlock Pro · 7-Day Free Trial ($59/yr)'}
                 </span>
               </span>
               <span>→</span>

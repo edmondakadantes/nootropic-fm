@@ -46,6 +46,11 @@ export function FoundingBetaBanner({
     0,
     foundingBeta.foundingMembersCap - foundingBeta.foundingMembersCount
   );
+  const effectiveEndsIso = profile?.proUntil || foundingBeta.endsAt;
+  const endsDateLabel =
+    effectiveEndsIso && Number.isFinite(Date.parse(effectiveEndsIso))
+      ? new Date(effectiveEndsIso).toLocaleDateString()
+      : null;
 
   return (
     <div
@@ -61,10 +66,11 @@ export function FoundingBetaBanner({
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-[#131518] px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#F3F1EC]">
             <Award className="h-3 w-3 text-[#34D399]" />
             Founding Member #{profile.foundingMemberNumber}
+            {endsDateLabel ? ` · Free Pro until ${endsDateLabel}` : ''}
           </span>
         ) : (
           <span className="text-[11px] text-[#A3A39E]">
-            Free Pro active for 14 days · {spotsLeft} of {foundingBeta.foundingMembersCap} Founding Member badges left
+            Free Pro active{endsDateLabel ? ` until ${endsDateLabel}` : ' for 14 days'} · {spotsLeft} of {foundingBeta.foundingMembersCap} Founding Member badges left
           </span>
         )}
       </div>
@@ -150,7 +156,7 @@ export function FoundingReservationModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
       setError('Please enter a valid email address.');
       return;
     }

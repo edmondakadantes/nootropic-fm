@@ -864,15 +864,26 @@ async function applyFoundingBetaAndReferralOnNewProfile(
       planTierUpdate = 'pro';
       proUntilUpdate = beta.endsAt;
       proSourceUpdate = 'founding_beta';
-      const cntRow = await db
+      const usedRes = await db
         .prepare(
-          `SELECT COALESCE(MAX(founding_member_number), 0) AS max_num, COUNT(*) AS cnt
-           FROM profiles WHERE founding_member_number IS NOT NULL AND COALESCE(is_internal, 0) = 0`
+          `SELECT founding_member_number AS num
+           FROM profiles
+           WHERE founding_member_number IS NOT NULL AND COALESCE(is_internal, 0) = 0
+           ORDER BY founding_member_number ASC`
         )
-        .first<{ max_num?: number; cnt?: number }>();
-      const existingCount = Number(cntRow?.cnt ?? 0);
-      if (existingCount < FOUNDING_MEMBER_CAP) {
-        foundingMemberNum = Math.min(FOUNDING_MEMBER_CAP, Math.max(existingCount + 1, Number(cntRow?.max_num ?? 0) + 1));
+        .all<{ num?: number }>();
+      const usedNums = new Set<number>(
+        (usedRes.results ?? [])
+          .map((r) => Number(r.num))
+          .filter((n) => Number.isFinite(n) && n >= 1 && n <= FOUNDING_MEMBER_CAP)
+      );
+      if (usedNums.size < FOUNDING_MEMBER_CAP) {
+        for (let candidate = 1; candidate <= FOUNDING_MEMBER_CAP; candidate++) {
+          if (!usedNums.has(candidate)) {
+            foundingMemberNum = candidate;
+            break;
+          }
+        }
       }
     }
 
@@ -880,7 +891,7 @@ async function applyFoundingBetaAndReferralOnNewProfile(
     if (refCodeInput && isInternal === 0) {
       const referrerRow = await db
         .prepare(
-          `SELECT id, COALESCE(is_internal, 0) AS is_int, signup_ip_hash, signup_device_hash
+          `SELECT id, COALESCE(is_internal, 0) AS is_int, signup_ip_hash, signup_device_hash, token_hash
            FROM profiles WHERE referral_code = ?`
         )
         .bind(refCodeInput)
@@ -889,9 +900,16 @@ async function applyFoundingBetaAndReferralOnNewProfile(
           is_int?: number;
           signup_ip_hash?: string | null;
           signup_device_hash?: string | null;
+          token_hash?: string | null;
         }>();
 
       if (referrerRow?.id && referrerRow.id !== opts.profileId && Number(referrerRow.is_int ?? 0) === 0) {
+        const callerToken = extractProfileTokenFromRequest(request);
+        const callerTokHash = callerToken ? await sha256Hex(callerToken) : null;
+        const sameAuthAsReferrer =
+          Boolean(callerTokHash) &&
+          Boolean(referrerRow.token_hash) &&
+          String(referrerRow.token_hash).split(',').includes(String(callerTokHash));
         const sameDeviceAsReferrer =
           Boolean(referrerRow.signup_device_hash) && referrerRow.signup_device_hash === deviceHash;
         const sameIpAndDeviceAsReferrer =
@@ -910,7 +928,13 @@ async function applyFoundingBetaAndReferralOnNewProfile(
             .first<{ cnt?: number }>(),
         ]);
 
-        if (!sameDeviceAsReferrer && !sameIpAndDeviceAsReferrer && !devDup && Number(ipCount?.cnt ?? 0) < 3) {
+        if (
+          !sameAuthAsReferrer &&
+          !sameDeviceAsReferrer &&
+          !sameIpAndDeviceAsReferrer &&
+          !devDup &&
+          Number(ipCount?.cnt ?? 0) < 3
+        ) {
           referredByProfileId = String(referrerRow.id);
           await db
             .prepare(
@@ -1003,18 +1027,6 @@ async function awardReferralIfQualified(
 
     if (await isInternalProfile(db, attr.referrer_profile_id)) return false;
 
-    const now = new Date().toISOString();
-    const claimed = await db
-      .prepare(
-        `UPDATE referral_attributions
-         SET status = 'rewarded', rewarded_session_id = ?, rewarded_at = ?
-         WHERE id = ? AND status = 'pending'
-         RETURNING id`
-      )
-      .bind(opts.sessionId, now, attr.id)
-      .first<{ id?: string }>();
-    if (!claimed?.id) return false;
-
     const referrer = await db
       .prepare(
         `SELECT id, plan_tier, pro_until, pro_source, referral_pro_months_earned
@@ -1030,10 +1042,30 @@ async function awardReferralIfQualified(
       }>();
     if (!referrer?.id) return false;
 
+    const now = new Date().toISOString();
     const earned = Number(referrer.referral_pro_months_earned ?? 0);
     if (earned >= REFERRAL_MAX_PRO_MONTHS) {
-      return true;
+      await db
+        .prepare(
+          `UPDATE referral_attributions
+           SET status = 'capped', rewarded_session_id = ?, rewarded_at = ?
+           WHERE id = ? AND status = 'pending'`
+        )
+        .bind(opts.sessionId, now, attr.id)
+        .run();
+      return false;
     }
+
+    const claimed = await db
+      .prepare(
+        `UPDATE referral_attributions
+         SET status = 'rewarded', rewarded_session_id = ?, rewarded_at = ?
+         WHERE id = ? AND status = 'pending'
+         RETURNING id`
+      )
+      .bind(opts.sessionId, now, attr.id)
+      .first<{ id?: string }>();
+    if (!claimed?.id) return false;
 
     const beta = resolveFoundingBetaWindow(env);
     const nowMs = Date.now();
@@ -1046,7 +1078,7 @@ async function awardReferralIfQualified(
     );
     const nextUntil = new Date(baseMs + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    await db
+    const profUpdate = await db
       .prepare(
         `UPDATE profiles
          SET plan_tier = 'pro',
@@ -1054,10 +1086,21 @@ async function awardReferralIfQualified(
              pro_source = CASE WHEN pro_source = 'stripe' THEN 'stripe' ELSE 'referral' END,
              referral_pro_months_earned = COALESCE(referral_pro_months_earned, 0) + 1,
              updated_at = ?
-         WHERE id = ?`
+         WHERE id = ? AND COALESCE(referral_pro_months_earned, 0) < ?`
       )
-      .bind(nextUntil, now, referrer.id)
+      .bind(nextUntil, now, referrer.id, REFERRAL_MAX_PRO_MONTHS)
       .run();
+
+    const updatedRows = Number((profUpdate?.meta as { changes?: number } | undefined)?.changes ?? 1);
+    if (updatedRows === 0) {
+      await db
+        .prepare(
+          `UPDATE referral_attributions SET status = 'capped' WHERE id = ?`
+        )
+        .bind(attr.id)
+        .run();
+      return false;
+    }
 
     return true;
   } catch {
@@ -3010,7 +3053,7 @@ export default {
           consentAccepted?: boolean;
         };
         const email = String(body.email ?? '').trim().toLowerCase().slice(0, 140);
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
           return json({ error: 'Please enter a valid email address.' }, 400, request);
         }
         if (!body.priceTier || !FOUNDING_PRICE_TIERS.has(body.priceTier)) {
@@ -4750,6 +4793,7 @@ export default {
           utmCampaign?: string;
           deviceId?: string;
           isCompleted?: boolean;
+          sourceSessionId?: string;
         };
 
         const rawAge = Number(body.age ?? 0);
@@ -4921,6 +4965,18 @@ export default {
           )
           .run()
           .catch(() => {});
+
+        if (body.sourceSessionId && body.sourceSessionId.startsWith('eph_')) {
+          const srcSid = body.sourceSessionId.slice(0, 64);
+          await env.DB.prepare(
+            `UPDATE funnel_events
+             SET session_id = ?, profile_id = ?, is_internal = 0
+             WHERE session_id = ?`
+          )
+            .bind(sessionId, profile.id, srcSid)
+            .run()
+            .catch(() => {});
+        }
 
         await logFunnelEvent(env.DB, {
           eventType: 'session_start',
@@ -6368,7 +6424,7 @@ export default {
         const body = (await request.json().catch(() => ({}))) as Partial<DatasetInquiryPayload>;
         const email = String(body.email ?? '').trim().slice(0, 120);
         const organization = String(body.organization ?? '').trim().slice(0, 120);
-        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
           return json({ error: 'Please enter a valid work or research email address.' }, 400, request);
         }
         if (organization.length < 2) {
@@ -6464,16 +6520,27 @@ export default {
              LIMIT 40`
           ).all<Record<string, unknown>>(),
           env.DB.prepare(
-            `SELECT price_tier, COUNT(*) AS cnt
-             FROM founding_reservations
-             GROUP BY price_tier
+            `SELECT fr.price_tier, COUNT(*) AS cnt
+             FROM founding_reservations fr
+             LEFT JOIN profiles p ON p.id = fr.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0
+             GROUP BY fr.price_tier
              ORDER BY cnt DESC`
           ).all<{ price_tier?: string; cnt?: number }>(),
           env.DB.prepare(
-            `SELECT status, COUNT(*) AS cnt FROM referral_attributions GROUP BY status`
+            `SELECT ra.status, COUNT(*) AS cnt
+             FROM referral_attributions ra
+             LEFT JOIN profiles ref_p ON ref_p.id = ra.referrer_profile_id
+             LEFT JOIN profiles rec_p ON rec_p.id = ra.referred_profile_id
+             WHERE COALESCE(ref_p.is_internal, 0) = 0 AND COALESCE(rec_p.is_internal, 0) = 0
+             GROUP BY ra.status`
           ).all<{ status?: string; cnt?: number }>(),
           env.DB.prepare(
-            `SELECT COALESCE(SUM(commission_cents), 0) AS total_cents FROM referral_commissions`
+            `SELECT COALESCE(SUM(rc.commission_cents), 0) AS total_cents
+             FROM referral_commissions rc
+             LEFT JOIN profiles ref_p ON ref_p.id = rc.referrer_profile_id
+             LEFT JOIN profiles rec_p ON rec_p.id = rc.referred_profile_id
+             WHERE COALESCE(ref_p.is_internal, 0) = 0 AND COALESCE(rec_p.is_internal, 0) = 0`
           ).first<{ total_cents?: number }>(),
           env.DB.prepare(
             `SELECT
