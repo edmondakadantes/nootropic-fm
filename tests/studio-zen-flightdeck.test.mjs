@@ -310,7 +310,7 @@ test('Headless Edge E2E: Circadian Quick Rituals, Cymatic 60fps + reduced-motion
     assert.notEqual(h1, h2, 'Cymatic mandala must animate live while playing');
 
     await sendCdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-    await new Promise((r) => setTimeout(r, 220));
+    await new Promise((r) => setTimeout(r, 350));
     const r1 = await sampleCymaticHash();
     await new Promise((r) => setTimeout(r, 320));
     const r2 = await sampleCymaticHash();
@@ -341,6 +341,20 @@ test('Headless Edge E2E: Circadian Quick Rituals, Cymatic 60fps + reduced-motion
     await waitUntil(`Boolean(document.querySelector('[data-testid="sanctuary-zen-overlay"]'))`);
     const playBottom = await evalJs(`Math.round(document.querySelector('[data-testid="sanctuary-zen-overlay"] button[aria-label="Play"], [data-testid="sanctuary-zen-overlay"] button[aria-label="Pause"]').getBoundingClientRect().bottom)`);
     assert.ok(playBottom <= 812, `Zen Play/Pause must be visible above fold on 375x812 (bottom=${playBottom})`);
+    const zenPillOverflow = await evalJs(`(() => {
+      const overlay = document.querySelector('[data-testid="sanctuary-zen-overlay"]');
+      const spans = Array.from(overlay.querySelectorAll('[data-testid="mind-shift-flight-deck"] [data-stage-state] [class~="sm:hidden"]'));
+      return spans.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent);
+    })()`);
+    assert.deepEqual(zenPillOverflow, [], 'Zen Flight Deck compact mobile stage pills must not truncate on 375px');
+    const zenPhaseMargin = await evalJs(`(() => {
+      const overlay = document.querySelector('[data-testid="sanctuary-zen-overlay"]');
+      const lbl = overlay.querySelector('[data-testid="zen-phase-label"]');
+      const card = lbl?.closest('.rounded-2xl');
+      if (!lbl || !card) return -1;
+      return Math.round(card.getBoundingClientRect().right - lbl.getBoundingClientRect().right);
+    })()`);
+    assert.ok(zenPhaseMargin >= 12, `Zen phase label must have breathing room on 375px (margin=${zenPhaseMargin}px)`);
     await sendCdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' });
     await waitUntil(`!document.querySelector('[data-testid="sanctuary-zen-overlay"]')`);
 

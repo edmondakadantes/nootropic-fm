@@ -492,6 +492,7 @@ export function NeuralVisualizer({
     };
 
     const draw = (nowMs: number) => {
+      prefersReducedMotion = Boolean(motionQuery?.matches);
       const {
         themeMode: curTheme,
         mood: curMood,

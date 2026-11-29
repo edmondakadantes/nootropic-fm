@@ -3454,8 +3454,8 @@ export function PlayerView({
                 themeMode={themeMode}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0B0C0E] px-3.5 py-2.5 sm:px-4 sm:py-3">
-                <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-2xl border border-white/10 bg-[#0B0C0E] px-3.5 py-2.5 sm:px-4 sm:py-3">
+                <div className="flex min-w-0 max-w-full flex-1 basis-[210px] items-center gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={() => void togglePlay()}
@@ -3468,15 +3468,18 @@ export function PlayerView({
                       <Play className="h-5 w-5 translate-x-0.5 fill-[#0A0B0C]" />
                     )}
                   </button>
-                  <div className="min-w-0">
-                    <div className="truncate font-mono-tech text-[10px] uppercase tracking-[0.14em] neural-accent-text">
+                  <div className="min-w-0 flex-1 pr-2">
+                    <div
+                      data-testid="zen-phase-label"
+                      className="font-mono-tech text-[9.5px] sm:text-[10px] leading-snug uppercase tracking-[0.08em] sm:tracking-[0.14em] neural-accent-text break-words"
+                    >
                       {telemetry.hrvActive && telemetry.hrvBreathPhase
                         ? telemetry.hrvBreathPhase === 'inhale'
                           ? 'Inhale · 5s'
                           : 'Exhale · 5s'
                         : telemetry.phaseLabel}
                     </div>
-                    <div className="font-mono-tech text-xl sm:text-2xl font-bold tracking-tight text-[#F3F1EC]">
+                    <div className="font-mono-tech text-lg sm:text-2xl font-bold tracking-tight text-[#F3F1EC] whitespace-nowrap">
                       {formatTimer(elapsedSec)}{' '}
                       <span className="text-xs font-normal text-[#8E8E88]">
                         / {recommendation.plannedDurationMin}:00 min
@@ -3488,7 +3491,7 @@ export function PlayerView({
                 <button
                   type="button"
                   onClick={handleEndSession}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#16181C] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                  className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#16181C] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 neural-accent-text" />
                   <span>{isEphemeral ? 'End Session' : 'End & Rate'}</span>

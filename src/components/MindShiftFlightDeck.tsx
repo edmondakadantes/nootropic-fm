@@ -48,7 +48,7 @@ function resolveStages(targetState: TargetState): FlightStageInfo[] {
       id: 3,
       title: 'Stage 3: Deep State Lock',
       shortTitle: 'Deep State Lock',
-      zenTitle: 'Deep Lock',
+      zenTitle: 'Lock',
       humanDetail: isCalming
         ? 'Holds quiet, restorative stillness steady—then eases you back softly at the end.'
         : 'Holds your target focus zone steady without fatigue, then softens gently so you land clear.',
@@ -112,9 +112,10 @@ export function MindShiftFlightDeck({
         className="rounded-xl border border-white/10 bg-[#0B0C0E] px-3.5 py-2.5 text-[#F3F1EC] space-y-2"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex min-w-0 items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.12em] neural-accent-text">
+          <div className="inline-flex min-w-0 items-center gap-1.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.1em] sm:tracking-[0.12em] neural-accent-text">
             <Compass className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{activeInfo.title}</span>
+            <span className="truncate sm:hidden">{activeInfo.shortTitle}</span>
+            <span className="hidden truncate sm:inline">{activeInfo.title}</span>
           </div>
           <span className="shrink-0 rounded-full border border-white/12 bg-[#141518] px-2 py-0.5 font-mono-tech text-[10px] font-semibold text-[#D4D4CE]">
             {Math.round(progressRatio * 100)}% · {activeStage}/3
@@ -129,7 +130,7 @@ export function MindShiftFlightDeck({
               <div
                 key={st.id}
                 data-stage-state={isCurrent ? 'active' : isDone ? 'done' : 'upcoming'}
-                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[10px] font-semibold ${
+                className={`flex items-center gap-1 sm:gap-1.5 rounded-lg border px-1.5 sm:px-2 py-1 text-[10px] font-semibold ${
                   isCurrent
                     ? 'flight-deck-step-active'
                     : isDone
