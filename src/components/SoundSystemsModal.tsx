@@ -132,11 +132,11 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
         className={`animate-step my-auto w-full max-w-2xl rounded-3xl border p-5 sm:p-7 space-y-5 shadow-2xl ${
           isDay
             ? 'border-slate-900/12 bg-white text-[#0F172A]'
-            : 'border-white/15 bg-[#090D14] text-[#F5F5F7]'
+            : 'border-white/14 bg-[#070B11] text-[#F5F5F7]'
         }`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start justify-between gap-3 border-b pb-4 border-slate-900/10 dark:border-white/10">
           <div className="space-y-1.5">
             <div
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] ${
@@ -149,7 +149,7 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
               NootropicFM Sound Systems · Acoustic Hardware Lab
             </div>
             <h2
-              className={`font-display text-xl font-bold tracking-[-0.025em] sm:text-2xl ${
+              className={`font-display text-xl font-bold tracking-[-0.03em] sm:text-2xl ${
                 isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
               }`}
             >
@@ -159,10 +159,10 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
           <button
             type="button"
             onClick={onClose}
-            className={`rounded-full p-2 transition ${
+            className={`rounded-full border p-2 transition ${
               isDay
-                ? 'text-[#475569] hover:bg-[#F5F5F7] hover:text-[#0F172A]'
-                : 'text-[#94A3B8] hover:bg-white/10 hover:text-white'
+                ? 'border-slate-900/12 text-[#334155] hover:bg-[#F5F5F7] hover:text-[#0F172A]'
+                : 'border-white/12 text-[#CBD5E1] hover:bg-white/10 hover:text-white'
             }`}
             aria-label="Close Sound Systems modal"
           >
@@ -173,8 +173,8 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
         {/* 3 Plain-English Laws of In-Ear Tuning */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div
-            className={`rounded-2xl border p-3.5 space-y-1.5 ${
-              isDay ? 'border-slate-900/8 bg-[#F5F5F7]' : 'border-white/10 bg-[#0E141E]'
+            className={`swiss-bento-card rounded-2xl p-3.5 space-y-1.5 ${
+              isDay ? 'bg-[#F8FAFC]' : 'bg-[#0B1018]'
             }`}
           >
             <div
@@ -183,7 +183,7 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
               }`}
             >
               <Headphones className="h-3.5 w-3.5" />
-              1. Pure Left &amp; Right
+              01 · Pure Left &amp; Right
             </div>
             <p className={`text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
               Open laptop speakers mix Left and Right sound in the room. In-ear buds keep each ear
@@ -191,8 +191,8 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
             </p>
           </div>
           <div
-            className={`rounded-2xl border p-3.5 space-y-1.5 ${
-              isDay ? 'border-slate-900/8 bg-[#F5F5F7]' : 'border-white/10 bg-[#0E141E]'
+            className={`swiss-bento-card rounded-2xl p-3.5 space-y-1.5 ${
+              isDay ? 'bg-[#F8FAFC]' : 'bg-[#0B1018]'
             }`}
           >
             <div
@@ -201,7 +201,7 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
               }`}
             >
               <Waves className="h-3.5 w-3.5" />
-              2. Quiet Sealed Bubble
+              02 · Quiet Sealed Bubble
             </div>
             <p className={`text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
               A snug tip blocks room chatter and seals delicate focus pulses comfortably — zero loud
@@ -209,8 +209,8 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
             </p>
           </div>
           <div
-            className={`rounded-2xl border p-3.5 space-y-1.5 ${
-              isDay ? 'border-slate-900/8 bg-[#F5F5F7]' : 'border-white/10 bg-[#0E141E]'
+            className={`swiss-bento-card rounded-2xl p-3.5 space-y-1.5 ${
+              isDay ? 'bg-[#F8FAFC]' : 'bg-[#0B1018]'
             }`}
           >
             <div
@@ -219,7 +219,7 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
               }`}
             >
               <Cpu className="h-3.5 w-3.5" />
-              3. Live Pulse Sensing
+              03 · Live Pulse Sensing
             </div>
             <p className={`text-[11px] leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
               Earbuds Pro avoid blurry Bluetooth compression and read pulse and tension live inside

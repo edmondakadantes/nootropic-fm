@@ -215,8 +215,17 @@ export function FlagshipShowcaseView({
   const [waitlistError, setWaitlistError] = useState<string | null>(null);
   const [reservedQueue, setReservedQueue] = useState<number | null>(null);
 
+  const [showProductDock, setShowProductDock] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeDockSection, setActiveDockSection] = useState<
+    'overview' | 'earbuds-3d' | 'demo' | 'hardware'
+  >('overview');
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
   const demoRef = useRef<ShowcaseMiniDemo | null>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cymaticCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const pointerPosRef = useRef<{ x: number; y: number }>({ x: 0.5, y: 0.45 });
   const isDay = themeMode === 'daylight';
 
   useEffect(() => {
@@ -226,6 +235,136 @@ export function FlagshipShowcaseView({
   }, []);
 
   useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setPrefersReducedMotion(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    let raf = 0;
+    const updateScrollDock = () => {
+      raf = 0;
+      const y = window.scrollY || 0;
+      setShowProductDock(y > 110);
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      setScrollProgress(Math.max(0, Math.min(1, y / maxScroll)));
+
+      const hwEl = document.getElementById('hardware');
+      const demoEl = document.getElementById('demo');
+      const earbudsEl = document.getElementById('earbuds-3d');
+      const pivot = window.innerHeight * 0.36;
+      if (hwEl && hwEl.getBoundingClientRect().top <= pivot) {
+        setActiveDockSection('hardware');
+      } else if (demoEl && demoEl.getBoundingClientRect().top <= pivot) {
+        setActiveDockSection('demo');
+      } else if (earbudsEl && earbudsEl.getBoundingClientRect().top <= pivot) {
+        setActiveDockSection('earbuds-3d');
+      } else {
+        setActiveDockSection('overview');
+      }
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(updateScrollDock);
+    };
+    updateScrollDock();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  // 60fps Interactive Cymatic / Harmonic Field behind Monumental Hero (auto-freezes on reduced motion)
+  useEffect(() => {
+    const canvas = cymaticCanvasRef.current;
+    if (!canvas) return undefined;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    let phase = 0;
+    let rafId = 0;
+
+    const renderCymatics = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(280, Math.floor(rect.width));
+      const h = Math.max(180, Math.floor(rect.height));
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * (0.5 + (pointerPosRef.current.x - 0.5) * 0.14);
+      const cy = h * (0.48 + (pointerPosRef.current.y - 0.5) * 0.12);
+      const maxR = Math.min(w * 0.46, h * 0.92);
+
+      const ringCount = 9;
+      for (let i = 1; i <= ringCount; i++) {
+        const norm = i / ringCount;
+        const breathe = prefersReducedMotion ? 0 : Math.sin(phase * 1.15 - i * 0.55) * 4.5;
+        const r = Math.max(18, norm * maxR + breathe);
+        const alpha = (1 - norm * 0.65) * (isDay ? 0.11 : 0.16);
+
+        ctx.beginPath();
+        const segs = 120;
+        for (let s = 0; s <= segs; s++) {
+          const theta = (s / segs) * Math.PI * 2;
+          const harmonic =
+            (Math.sin(theta * 6 + phase * 0.7) * 2.4 +
+              Math.cos(theta * 12 - phase * 1.1) * 1.1) *
+            norm;
+          const rr = r + harmonic;
+          const px = cx + Math.cos(theta) * rr * 1.38;
+          const py = cy + Math.sin(theta) * rr * 0.74;
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.strokeStyle =
+          i % 3 === 0
+            ? isDay
+              ? `rgba(3, 105, 161, ${alpha})`
+              : `rgba(56, 189, 248, ${alpha})`
+            : isDay
+              ? `rgba(4, 120, 87, ${alpha})`
+              : `rgba(52, 211, 153, ${alpha})`;
+        ctx.lineWidth = i % 3 === 0 ? 1.15 : 0.9;
+        ctx.stroke();
+      }
+
+      // Precision crosshair calibration ticks (no yellow/amber)
+      ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.07)' : 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, Math.round(cy) + 0.5);
+      ctx.lineTo(cx + 28, Math.round(cy) + 0.5);
+      ctx.moveTo(Math.round(cx) + 0.5, cy - 20);
+      ctx.lineTo(Math.round(cx) + 0.5, cy + 20);
+      ctx.stroke();
+
+      ctx.restore();
+
+      if (!prefersReducedMotion) {
+        phase += 0.018;
+        rafId = window.requestAnimationFrame(renderCymatics);
+      }
+    };
+
+    renderCymatics();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isDay, prefersReducedMotion]);
+
+  useEffect(() => {
     if (!demoPlaying) return undefined;
     const id = window.setInterval(() => {
       setDemoSecLeft((prev) => (prev <= 1 ? 0 : prev - 1));
@@ -233,7 +372,7 @@ export function FlagshipShowcaseView({
     return () => window.clearInterval(id);
   }, [demoPlaying]);
 
-  // 60fps Oscilloscope visualizer synced to live ShowcaseMiniDemo or standby phase preview
+  // 60fps Split-Wave Acoustic Stage Visualizer (Blind Baseline vs. Active 6x40 Hz / Left-Right Dichotic Seal)
   useEffect(() => {
     const canvas = scopeCanvasRef.current;
     if (!canvas) return undefined;
@@ -248,7 +387,7 @@ export function FlagshipShowcaseView({
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
       const w = Math.max(260, Math.floor(rect.width));
-      const h = Math.max(92, Math.floor(rect.height));
+      const h = Math.max(108, Math.floor(rect.height));
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -259,10 +398,11 @@ export function FlagshipShowcaseView({
       ctx.fillStyle = isDay ? '#FFFFFF' : '#030706';
       ctx.fillRect(0, 0, w, h);
 
-      ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.08)' : 'rgba(52, 211, 153, 0.14)';
+      // Swiss telemetry calibration grid
+      ctx.strokeStyle = isDay ? 'rgba(15, 23, 42, 0.07)' : 'rgba(52, 211, 153, 0.12)';
       ctx.lineWidth = 1;
-      for (let gx = 1; gx < 8; gx++) {
-        const x = Math.round((gx / 8) * w) + 0.5;
+      for (let gx = 1; gx < 10; gx++) {
+        const x = Math.round((gx / 10) * w) + 0.5;
         ctx.beginPath();
         ctx.moveTo(x, 0);
         ctx.lineTo(x, h);
@@ -283,54 +423,109 @@ export function FlagshipShowcaseView({
       ctx.lineTo(w, Math.round(midY) + 0.5);
       ctx.stroke();
 
-      const hasLive = demoPlaying && demoRef.current?.getWaveformSamples(sampleBuf);
+      const N = 240;
+
+      // 1) Ghost Reference Trace: Ordinary "Blind" Flat Audio Baseline
       ctx.beginPath();
-      const N = 220;
       for (let i = 0; i <= N; i++) {
         const norm = i / N;
         const x = norm * w;
-        let yVal = 0;
-        if (hasLive) {
-          const idx = Math.min(sampleBuf.length - 1, Math.floor(norm * (sampleBuf.length - 1)));
-          yVal = Math.max(-1, Math.min(1, sampleBuf[idx] * 2.2));
-        } else {
-          const env =
-            demoMode === 'signature_6x40'
-              ? 0.52 + 0.48 * Math.sin(norm * Math.PI * 6 - phase * 0.9)
-              : demoMode === 'huggins_600'
-                ? 0.35 + 0.25 * Math.sin(norm * Math.PI * 19 + phase * 1.4)
-                : 0.42;
-          const carrier =
-            demoMode === 'huggins_600'
-              ? Math.sin(norm * Math.PI * 36 - phase * 2.7) * 0.5 +
-                Math.sin(norm * Math.PI * 59 + phase * 1.9) * 0.35
-              : Math.sin(norm * Math.PI * 26 - phase * 2.2);
-          yVal = carrier * env * 0.72;
-        }
-        const y = midY - yVal * (h * 0.36);
+        const flatWave = Math.sin(norm * Math.PI * 24 - phase * 2.0) * 0.34;
+        const y = midY - flatWave * (h * 0.36);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-
-      ctx.strokeStyle =
-        demoMode === 'flat'
-          ? isDay
-            ? '#1E40AF'
-            : '#93C5FD'
-          : isDay
-            ? '#047857'
-            : '#34D399';
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = isDay ? 'rgba(71, 85, 105, 0.34)' : 'rgba(148, 163, 184, 0.32)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([4, 4]);
       ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 2) Active Signal Trace (or Dual L/R Split-Phase Trace in Huggins 600 Hz Seal Check)
+      const hasLive = demoPlaying && demoRef.current?.getWaveformSamples(sampleBuf);
+
+      if (demoMode === 'huggins_600') {
+        // Left Ear Reference Channel
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const norm = i / N;
+          const x = norm * w;
+          const valL = hasLive
+            ? Math.max(-1, Math.min(1, sampleBuf[Math.min(sampleBuf.length - 1, Math.floor(norm * (sampleBuf.length - 1)))] * 2.0))
+            : (Math.sin(norm * Math.PI * 34 - phase * 2.5) * 0.52 +
+                Math.sin(norm * Math.PI * 56 + phase * 1.8) * 0.34) *
+              (0.42 + 0.22 * Math.sin(norm * Math.PI * 16 + phase));
+          const y = midY - valL * (h * 0.32);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = isDay ? '#0369A1' : '#38BDF8';
+        ctx.lineWidth = 1.9;
+        ctx.stroke();
+
+        // Right Ear 180-deg Dichotic All-Pass Channel at 600 Hz
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const norm = i / N;
+          const x = norm * w;
+          const valR =
+            (Math.sin(norm * Math.PI * 34 - phase * 2.5 + Math.PI * (0.4 + 0.6 * Math.sin(norm * Math.PI * 2))) *
+              0.52 -
+              Math.sin(norm * Math.PI * 56 + phase * 1.8) * 0.34) *
+            (0.42 + 0.28 * Math.cos(norm * Math.PI * 12 - phase * 1.2));
+          const y = midY - valR * (h * 0.34);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = isDay ? '#047857' : '#34D399';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const norm = i / N;
+          const x = norm * w;
+          let yVal = 0;
+          if (hasLive) {
+            const idx = Math.min(sampleBuf.length - 1, Math.floor(norm * (sampleBuf.length - 1)));
+            yVal = Math.max(-1, Math.min(1, sampleBuf[idx] * 2.2));
+          } else {
+            const env =
+              demoMode === 'signature_6x40'
+                ? 0.48 + 0.44 * Math.sin(norm * Math.PI * 6 - phase * 0.9) + 0.14 * Math.sin(norm * Math.PI * 40 - phase * 3.1)
+                : 0.42;
+            const carrier = Math.sin(norm * Math.PI * 26 - phase * 2.2);
+            yVal = carrier * env * 0.74;
+          }
+          const y = midY - yVal * (h * 0.37);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle =
+          demoMode === 'flat'
+            ? isDay
+              ? '#1E40AF'
+              : '#93C5FD'
+            : isDay
+              ? '#047857'
+              : '#34D399';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      }
+
       ctx.restore();
 
-      phase += demoPlaying ? 0.09 : 0.03;
-      rafId = window.requestAnimationFrame(draw);
+      if (!prefersReducedMotion || demoPlaying) {
+        phase += demoPlaying ? 0.09 : 0.03;
+        rafId = window.requestAnimationFrame(draw);
+      }
     };
 
-    rafId = window.requestAnimationFrame(draw);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [demoMode, demoPlaying, isDay]);
+    draw();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [demoMode, demoPlaying, isDay, prefersReducedMotion]);
 
   const handleToggleDemo = async () => {
     setDemoError(null);
@@ -638,11 +833,87 @@ export function FlagshipShowcaseView({
         </nav>
       </header>
 
+      {/* Apple Vision Pro Sticky Liquid-Glass Product Dock */}
+      <aside
+        aria-label="Sticky Liquid-Glass Product Dock"
+        className={`fixed inset-x-0 top-[96px] xl:top-[66px] z-20 flex justify-center px-2 sm:px-4 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          showProductDock
+            ? 'opacity-100 translate-y-0 visible'
+            : 'opacity-0 -translate-y-3 invisible'
+        }`}
+      >
+        <div className="vision-glass-dock pointer-events-auto relative flex max-w-[calc(100vw-0.75rem)] items-center justify-center gap-0.5 sm:gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-full px-1.5 py-1 sm:px-3 sm:py-1.5">
+          {[
+            { id: 'overview', href: '#overview', label: 'Overview', shortLabel: 'Overview' },
+            { id: 'earbuds-3d', href: '#earbuds-3d', label: '3D Inside', shortLabel: '3D' },
+            { id: 'demo', href: '#demo', label: 'Hear the Shift', shortLabel: 'Shift' },
+            { id: 'hardware', href: '#hardware', label: 'Lineup', shortLabel: 'Lineup' },
+          ].map((item) => {
+            const active = activeDockSection === item.id;
+            return (
+              <a
+                key={item.id}
+                href={item.href}
+                className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-semibold transition sm:px-3 sm:py-1.5 sm:text-xs ${
+                  active
+                    ? isDay
+                      ? 'bg-[#0F172A] text-white shadow-xs'
+                      : 'bg-white/14 text-white'
+                    : isDay
+                      ? 'text-[#334155] hover:bg-slate-900/[0.06] hover:text-[#0F172A]'
+                      : 'text-[#CBD5E1] hover:bg-white/[0.08] hover:text-white'
+                }`}
+              >
+                <span className="sm:hidden">{item.shortLabel}</span>
+                <span className="hidden sm:inline">{item.label}</span>
+              </a>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
+            className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-bold transition sm:px-3.5 sm:py-1.5 sm:text-xs ${
+              isDay
+                ? 'bg-[#047857] text-white hover:bg-[#065F46]'
+                : 'bg-[#F5F5F7] text-[#05080C] hover:bg-white'
+            }`}
+          >
+            Reserve · $249
+          </button>
+          <span
+            aria-hidden="true"
+            style={{ transform: `scaleX(${scrollProgress})` }}
+            className={`pointer-events-none absolute inset-x-4 bottom-0 h-[2px] origin-left rounded-full ${
+              isDay ? 'bg-[#047857]' : 'bg-[#34D399]'
+            }`}
+          />
+        </div>
+      </aside>
+
       <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-14 px-3.5 pt-2.5 pb-12 sm:space-y-24 sm:px-6 sm:pt-4">
-        {/* SECTION 1: APPLE KEYNOTE ABOVE-THE-FOLD HERO + FULL-BLEED 3D STAGE */}
-        <section className="animate-rise space-y-2.5 sm:space-y-4">
+        {/* SECTION 1: APPLE KEYNOTE ABOVE-THE-FOLD HERO + 60FPS CYMATIC FIELD + FULL-BLEED 3D STAGE */}
+        <section
+          id="overview"
+          onPointerMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) {
+              pointerPosRef.current = {
+                x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
+                y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
+              };
+            }
+          }}
+          className="relative scroll-mt-36 space-y-2.5 sm:space-y-4"
+        >
+          {/* 60fps Interactive Cymatic / Harmonic Phase Field */}
+          <canvas
+            ref={cymaticCanvasRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-4 -top-4 -z-10 h-[280px] w-[calc(100%+2rem)] sm:h-[380px]"
+          />
+
           {/* Row 1: Clean Typographic Eyebrow + Segmented Hardware Inspection Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="animate-rise flex flex-wrap items-center justify-between gap-2">
             <div
               className={`inline-flex max-w-full items-center gap-1.5 font-mono-tech text-[9.5px] font-bold uppercase tracking-[0.14em] sm:text-[10.5px] ${
                 isDay ? 'text-[#065F46]' : 'text-[#34D399]'
@@ -694,25 +965,25 @@ export function FlagshipShowcaseView({
             </div>
           </div>
 
-          {/* Row 2: Monumental Apple Keynote Typography + 2 Primary CTAs (Zero Box-in-Box) */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
-            <div className="max-w-[780px] space-y-1 sm:space-y-2">
+          {/* Row 2: Monumental Spatial Editorial Typography + 2 Primary CTAs */}
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
+            <div className="max-w-[760px] space-y-1 sm:space-y-2">
               <h1
-                className={`font-display text-[23px] leading-[1.07] font-bold tracking-[-0.03em] sm:text-4xl lg:text-[42px] lg:leading-[1.05] ${
+                className={`flagship-hero-title font-display font-bold ${
                   isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
                 }`}
               >
-                Earbuds That Feel How You Feel —{' '}
-                <span className="text-aurora">And Tune Your Mind Live.</span>
+                Feel the Shift.{' '}
+                <span className="text-aurora">Tune Live.</span>
               </h1>
               <p
-                className={`text-[12px] leading-snug sm:text-base sm:leading-relaxed ${
+                className={`max-w-2xl text-[12px] leading-snug sm:text-base sm:leading-relaxed ${
                   isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
                 }`}
               >
                 Ordinary earbuds play blind.{' '}
                 <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>Earbuds Pro</strong>{' '}
-                sense your pulse and tension inside your ear and tune your sound live — or test the
+                sense your pulse and tension inside your ear to tune your sound live — or test the
                 AI studio free on{' '}
                 <code className={`font-mono-tech font-semibold ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
                   app.nootropic.fm
@@ -721,11 +992,11 @@ export function FlagshipShowcaseView({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 shrink-0">
               <a
                 href={studioRootUrl}
                 onClick={(e) => handleStudioNavigate(e)}
-                className="btn-aurora inline-flex min-h-[38px] sm:min-h-[46px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold sm:px-5 sm:py-2.5 sm:text-sm"
+                className="btn-aurora inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold sm:px-5 sm:py-2 sm:text-sm"
               >
                 <Zap className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 <span>Launch Audio Studio</span>
@@ -734,13 +1005,14 @@ export function FlagshipShowcaseView({
               <button
                 type="button"
                 onClick={() => scrollToWaitlistWithProduct('earbuds_pro_hrv')}
-                className={`inline-flex min-h-[38px] sm:min-h-[46px] items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition sm:px-5 sm:py-2.5 sm:text-sm ${
+                className={`inline-flex min-h-[38px] sm:min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition sm:px-5 sm:py-2 sm:text-sm ${
                   isDay
                     ? 'border-slate-900/16 bg-[#F5F5F7] text-[#0F172A] hover:border-slate-900/35 hover:bg-[#EAECEF]'
                     : 'border-white/18 bg-[#0F1520] text-[#F5F5F7] hover:border-white/35 hover:bg-[#172030]'
                 }`}
               >
-                <span>Reserve Earbuds Pro · $249</span>
+                <span className="sm:hidden">Reserve · $249</span>
+                <span className="hidden sm:inline">Reserve Earbuds Pro · $249</span>
               </button>
             </div>
           </div>
@@ -1046,9 +1318,9 @@ export function FlagshipShowcaseView({
           )}
         </section>
 
-        {/* SECTION 2: 30-SECOND INTERACTIVE IN-EAR SOUND PROOF BENTO */}
-        <section id="demo" className="scroll-mt-28 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        {/* SECTION 2: 30-SECOND SPLIT-WAVE ACOUSTIC STAGE ("SEE & HEAR THE SHIFT") */}
+        <section id="demo" className="scroll-mt-36 space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5 border-slate-900/10 dark:border-white/10">
             <div className="space-y-1.5">
               <div
                 className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
@@ -1056,7 +1328,7 @@ export function FlagshipShowcaseView({
                 }`}
               >
                 <Waves className="h-3.5 w-3.5" />
-                30-Second Interactive Proof · Put Both Earbuds In
+                See &amp; Hear the Shift · Put Both Earbuds In
               </div>
               <h2
                 className={`font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl ${
@@ -1113,7 +1385,7 @@ export function FlagshipShowcaseView({
                     className={`w-full rounded-2xl border p-4 text-left transition ${
                       active
                         ? 'apple-bento-card-featured'
-                        : 'apple-bento-card hover:opacity-95'
+                        : 'swiss-bento-card'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -1146,7 +1418,10 @@ export function FlagshipShowcaseView({
               })}
             </div>
 
-            <div className="apple-bento-card flex flex-col justify-between rounded-3xl p-5 sm:p-6 lg:col-span-7">
+            <div
+              data-testid="split-wave-acoustic-stage"
+              className="swiss-bento-card flex flex-col justify-between rounded-3xl p-5 sm:p-6 lg:col-span-7"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                 <div
                   className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
@@ -1154,15 +1429,20 @@ export function FlagshipShowcaseView({
                   }`}
                 >
                   <Activity className="h-3.5 w-3.5" />
-                  Live 48 kHz Envelope · {DEMO_MODES.find((x) => x.id === demoMode)?.label}
+                  Split-Wave Acoustic Stage · {DEMO_MODES.find((x) => x.id === demoMode)?.label}
                 </div>
-                <span
-                  className={`font-mono-tech text-[10.5px] font-semibold ${
-                    isDay ? 'text-[#334155]' : 'text-[#94A3B8]'
-                  }`}
-                >
-                  {demoPlaying ? `LIVE AUDIO · ${demoSecLeft}s` : 'STANDBY PREVIEW · TAP PLAY'}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 font-mono-tech text-[10px] font-semibold">
+                  <span className={isDay ? 'text-[#475569]' : 'text-[#94A3B8]'}>
+                    --- BLIND BASELINE
+                  </span>
+                  <span className={isDay ? 'text-[#065F46]' : 'text-[#34D399]'}>
+                    {demoMode === 'huggins_600'
+                      ? 'L+R DICHOTIC 600 HZ'
+                      : demoMode === 'signature_6x40'
+                        ? '6×40 HZ PULSE'
+                        : 'FLAT CARRIER'}
+                  </span>
+                </div>
               </div>
 
               <div
@@ -1172,9 +1452,23 @@ export function FlagshipShowcaseView({
               >
                 <canvas
                   ref={scopeCanvasRef}
-                  className="block h-40 w-full sm:h-48"
-                  aria-label="Live Acoustic Envelope Oscilloscope"
+                  className="block h-44 w-full sm:h-52"
+                  aria-label="Split-Wave Live Acoustic Envelope Oscilloscope"
                 />
+                <div
+                  className={`flex items-center justify-between border-t px-3 py-1.5 font-mono-tech text-[9.5px] font-semibold ${
+                    isDay
+                      ? 'border-slate-900/8 bg-[#F8FAFC] text-[#475569]'
+                      : 'border-white/8 bg-[#060B10] text-[#94A3B8]'
+                  }`}
+                >
+                  <span>0 ms</span>
+                  <span>83 ms</span>
+                  <span>166 ms · 6 Hz Cycle</span>
+                  <span className={isDay ? 'text-[#065F46]' : 'text-[#34D399]'}>
+                    {demoPlaying ? `LIVE AUDIO · ${demoSecLeft}s` : '48 KHZ STANDBY'}
+                  </span>
+                </div>
               </div>
 
               {demoError && (
@@ -1207,9 +1501,9 @@ export function FlagshipShowcaseView({
           </div>
         </section>
 
-        {/* SECTION 3: APPLE BENTO HARDWARE ECOSYSTEM + PHYSICS + WAITLIST */}
-        <section id="hardware" className="scroll-mt-28 space-y-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        {/* SECTION 3: ASYMMETRIC PRECISION BENTO + COMPARISON TABLE + LINEUP + WAITLIST */}
+        <section id="hardware" className="scroll-mt-36 space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5 border-slate-900/10 dark:border-white/10">
             <div className="space-y-2 max-w-3xl">
               <div
                 className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
@@ -1238,49 +1532,222 @@ export function FlagshipShowcaseView({
             </span>
           </div>
 
-          {/* Anchor-Metric Apple Bento Strip (Memorable in 5 Seconds) */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {[
-              {
-                metric: '2×',
-                title: 'Dual Drivers Per Ear',
-                body: 'Warm bass stays on its own speaker so delicate focus rhythms never sound muddy.',
-              },
-              {
-                metric: '24-bit',
-                title: '48 kHz Lossless Wireless',
-                body: 'Normal Bluetooth deletes quiet background pulses. Ours keep 100% intact.',
-              },
-              {
-                metric: 'In-Ear',
-                title: 'Pulse & Tension Sensing',
-                body: 'Reads subtle heartbeat and warmth shifts right inside your ear — zero watch needed.',
-              },
-            ].map((bento) => (
-              <div key={bento.title} className="apple-bento-card rounded-3xl p-6 space-y-2">
-                <div
-                  className={`font-display text-3xl font-bold tracking-[-0.03em] sm:text-4xl ${
+          {/* Asymmetric Precision Architecture Bento (12-Column Swiss Calibrated Layout) */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <div className="apple-bento-card-featured flex flex-col justify-between rounded-3xl p-6 sm:p-8 lg:col-span-5 space-y-6">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] ${
                     isDay ? 'text-[#065F46]' : 'text-[#34D399]'
                   }`}
                 >
-                  {bento.metric}
-                </div>
+                  01 · ACOUSTIC SEPARATION
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 font-mono-tech text-[9.5px] font-semibold ${
+                    isDay
+                      ? 'border-emerald-700/25 bg-white text-[#065F46]'
+                      : 'border-emerald-400/30 bg-[#0A1412] text-[#34D399]'
+                  }`}
+                >
+                  LR4 CROSSOVER
+                </span>
+              </div>
+              <div className="space-y-2">
                 <div
-                  className={`font-display text-base font-bold ${
+                  className={`font-display text-5xl font-bold tracking-[-0.04em] sm:text-6xl ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  2×
+                </div>
+                <h3
+                  className={`font-display text-xl font-bold tracking-tight ${
                     isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
                   }`}
                 >
-                  {bento.title}
-                </div>
+                  Dual Drivers Per Ear
+                </h3>
                 <p
-                  className={`text-xs leading-relaxed ${
+                  className={`text-xs leading-relaxed sm:text-sm ${
                     isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
                   }`}
                 >
-                  {bento.body}
+                  Warm sub-bass stays on a dedicated 10 mm beryllium woofer while a precision
+                  armature keeps delicate focus rhythms crystal clear — zero V-curve bloat.
                 </p>
               </div>
-            ))}
+              <div
+                className={`border-t pt-3 font-mono-tech text-[10.5px] font-semibold ${
+                  isDay
+                    ? 'border-slate-900/10 text-[#065F46]'
+                    : 'border-white/10 text-[#34D399]'
+                }`}
+              >
+                &lt;190 HZ WOOFER · 190–4,500 HZ FOCUS ARMATURE
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+              <div className="swiss-bento-card flex flex-col justify-between rounded-3xl p-6 space-y-4">
+                <div
+                  className={`font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  02 · ZERO BLUETOOTH BLUR
+                </div>
+                <div className="space-y-2">
+                  <div
+                    className={`font-display text-4xl font-bold tracking-[-0.04em] ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                    }`}
+                  >
+                    24-bit
+                  </div>
+                  <div
+                    className={`font-display text-base font-bold ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                    }`}
+                  >
+                    48 kHz Lossless Wireless
+                  </div>
+                  <p className={`text-xs leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                    Normal Bluetooth deletes quiet background pulses. Lossless + LC3 preserves 100%
+                    of delicate timing layers.
+                  </p>
+                </div>
+              </div>
+
+              <div className="swiss-bento-card flex flex-col justify-between rounded-3xl p-6 space-y-4">
+                <div
+                  className={`font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  03 · CLOSED-LOOP TELEMETRY
+                </div>
+                <div className="space-y-2">
+                  <div
+                    className={`font-display text-4xl font-bold tracking-[-0.04em] ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                    }`}
+                  >
+                    In-Ear
+                  </div>
+                  <div
+                    className={`font-display text-base font-bold ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                    }`}
+                  >
+                    Pulse &amp; Tension Sensing
+                  </div>
+                  <p className={`text-xs leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                    Reads subtle heartbeat and warmth shifts right inside your ear — zero watch
+                    needed.
+                  </p>
+                </div>
+              </div>
+
+              {/* Direct Comparison Table: Ordinary ANC Earbuds vs. NootropicFM Earbuds Pro */}
+              <div
+                data-testid="earbuds-comparison-table"
+                className="swiss-bento-card rounded-3xl p-5 sm:col-span-2 sm:p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-slate-900/10 dark:border-white/10">
+                  <span
+                    className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                      isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                    }`}
+                  >
+                    Ordinary ANC Earbuds vs. NootropicFM Earbuds Pro
+                  </span>
+                  <span
+                    className={`font-mono-tech text-[10px] font-semibold ${
+                      isDay ? 'text-[#475569]' : 'text-[#94A3B8]'
+                    }`}
+                  >
+                    GENERAL WELLNESS COMPARISON
+                  </span>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr
+                        className={`border-b font-mono-tech text-[10px] uppercase tracking-wider ${
+                          isDay
+                            ? 'border-slate-900/10 text-[#475569]'
+                            : 'border-white/10 text-[#94A3B8]'
+                        }`}
+                      >
+                        <th className="py-2 pr-3 font-bold">Dimension</th>
+                        <th className="py-2 px-3 font-bold">Ordinary ANC Earbuds</th>
+                        <th
+                          className={`py-2 pl-3 font-bold ${
+                            isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                          }`}
+                        >
+                          NootropicFM Earbuds Pro
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody
+                      className={`divide-y ${
+                        isDay ? 'divide-slate-900/8' : 'divide-white/8'
+                      }`}
+                    >
+                      {[
+                        {
+                          axis: 'QUIET',
+                          ordinary: 'Blocks outside noise passively with one flat curve.',
+                          pro: 'Shapes quiet + seals Left/Right 3D acoustic separation.',
+                        },
+                        {
+                          axis: 'SOUND',
+                          ordinary: 'Plays static playlists with zero awareness of your state.',
+                          pro: 'Adapts focus or calm rhythm in real time as you settle.',
+                        },
+                        {
+                          axis: 'CLARITY',
+                          ordinary: 'Lossy Bluetooth erases subtle low-level phase cues.',
+                          pro: '24-bit/48 kHz lossless + dual drivers isolate 190–4,500 Hz.',
+                        },
+                        {
+                          axis: 'SENSING',
+                          ordinary: 'Zero pulse or tension readout inside your ear.',
+                          pro: 'Optical PPG + warmth sensors follow your rhythm hands-free.',
+                        },
+                      ].map((row) => (
+                        <tr key={row.axis}>
+                          <td
+                            className={`py-2.5 pr-3 font-mono-tech text-[10px] font-bold uppercase tracking-wider align-top ${
+                              isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                            }`}
+                          >
+                            {row.axis}
+                          </td>
+                          <td
+                            className={`py-2.5 px-3 align-top ${
+                              isDay ? 'text-[#475569]' : 'text-[#94A3B8]'
+                            }`}
+                          >
+                            {row.ordinary}
+                          </td>
+                          <td
+                            className={`py-2.5 pl-3 font-medium align-top ${
+                              isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                            }`}
+                          >
+                            {row.pro}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* 3 Hardware Product Bento Cards */}
@@ -1405,7 +1872,7 @@ export function FlagshipShowcaseView({
           </div>
 
           {/* Founding Batch Reservation (#waitlist + #waitlist-form) */}
-          <div id="waitlist" className="apple-bento-card-featured scroll-mt-28 rounded-3xl p-6 sm:p-8">
+          <div id="waitlist" className="apple-bento-card-featured scroll-mt-36 rounded-3xl p-6 sm:p-8">
             <div id="waitlist-form" className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
               <div className="space-y-2 lg:col-span-6">
                 <div
@@ -1520,8 +1987,8 @@ export function FlagshipShowcaseView({
         </section>
 
         {/* SECTION 4: THE AUDIO STUDIO PLATFORM BENTO (app.nootropic.fm) */}
-        <section id="platform" className="scroll-mt-28 space-y-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <section id="platform" className="scroll-mt-36 space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5 border-slate-900/10 dark:border-white/10">
             <div className="space-y-1.5 max-w-2xl">
               <div
                 className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
@@ -1572,30 +2039,34 @@ export function FlagshipShowcaseView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-12">
             {[
               {
                 step: '01 · CURRENT STATE',
                 title: 'How You Feel Now',
                 body: 'Maps your 2D Energy × Clarity coordinates and cognitive baseline in seconds.',
+                span: 'lg:col-span-3',
               },
               {
                 step: '02 · TARGET STATE',
                 title: 'Where You Want to Arrive',
                 body: 'Deep Flow, Sharp Focus, Energy Lift, Calm Reset, Sleep, or any open custom goal.',
+                span: 'lg:col-span-3',
               },
               {
                 step: '03 · STUDY SYNTHESIS',
                 title: 'Live Neuroscience Protocols',
                 body: 'Compiles peer-reviewed NIH PubMed & OpenAlex studies directly into 48 kHz LR4 music.',
+                span: 'lg:col-span-3',
               },
               {
                 step: '04 · AI ADAPTATION',
                 title: "Learns Your Brain's Reaction",
                 body: 'Tracks PVT reaction speed, retention & 25% blind sham delta via Bayesian Thompson Sampling.',
+                span: 'lg:col-span-3',
               },
             ].map((card) => (
-              <div key={card.step} className="apple-bento-card rounded-3xl p-5 space-y-1.5">
+              <div key={card.step} className={`swiss-bento-card rounded-3xl p-5 space-y-1.5 ${card.span}`}>
                 <div
                   className={`font-mono-tech text-[10.5px] font-bold ${
                     isDay ? 'text-[#065F46]' : 'text-[#34D399]'
@@ -1629,7 +2100,7 @@ export function FlagshipShowcaseView({
                 onClick={(e) =>
                   handleStudioNavigate(e, { target: goal.target, durationMin: goal.durationMin })
                 }
-                className="apple-bento-card group flex flex-col justify-between rounded-3xl p-5 transition hover:-translate-y-0.5"
+                className="swiss-bento-card group flex flex-col justify-between rounded-3xl p-5"
               >
                 <div className="space-y-1.5">
                   <div
@@ -1666,10 +2137,10 @@ export function FlagshipShowcaseView({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
+          <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+            <div className="apple-bento-card-featured flex flex-col justify-between rounded-3xl p-6 space-y-2 lg:col-span-5">
               <div
-                className={`font-display text-2xl font-bold tracking-tight ${
+                className={`font-display text-3xl sm:text-4xl font-bold tracking-[-0.04em] ${
                   isDay ? 'text-[#065F46]' : 'text-[#34D399]'
                 }`}
               >
@@ -1680,75 +2151,77 @@ export function FlagshipShowcaseView({
                   isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
                 }`}
               >
-                3-BAND LR4 CROSSOVER
+                3-BAND LR4 CROSSOVER ARCHITECTURE
               </div>
-              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
-                Modulates only <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>190–4,500 Hz</strong> so warm sub-bass and upper harmonics stay clean.
+              <p className={`text-xs leading-relaxed ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                Modulates only <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>190–4,500 Hz</strong> so warm sub-bass and upper harmonics stay clean and fatigue-free.
               </p>
             </div>
-            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
-              <div
-                className={`font-display text-2xl font-bold tracking-tight ${
-                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
-                }`}
-              >
-                10 + ∞
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3 lg:col-span-7">
+              <div className="swiss-bento-card rounded-3xl p-5 space-y-1.5">
+                <div
+                  className={`font-display text-2xl font-bold tracking-tight ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  10 + ∞
+                </div>
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  10 GENRES + ENDLESS STREAM
+                </div>
+                <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                  Remastered <code className="font-mono-tech font-semibold">-15.5 LUFS</code> lyric-free
+                  tracks paired with infinite procedural and Lyria RealTime synthesis.
+                </p>
               </div>
-              <div
-                className={`font-mono-tech text-[10.5px] font-bold ${
-                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
-                }`}
-              >
-                10 GENRES + ENDLESS STREAM
+              <div className="swiss-bento-card rounded-3xl p-5 space-y-1.5">
+                <div
+                  className={`font-display text-2xl font-bold tracking-tight ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  0.96×
+                </div>
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  ALANYA STUDIO CONCIERGE
+                </div>
+                <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                  Calm spoken briefings by Alanya with -20 dB vocal ducking and gradual 6-second music bloom.
+                </p>
               </div>
-              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
-                Remastered <code className="font-mono-tech font-semibold">-15.5 LUFS</code> lyric-free
-                tracks paired with infinite procedural and Lyria RealTime synthesis.
-              </p>
-            </div>
-            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
-              <div
-                className={`font-display text-2xl font-bold tracking-tight ${
-                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
-                }`}
-              >
-                0.96×
+              <div className="swiss-bento-card rounded-3xl p-5 space-y-1.5">
+                <div
+                  className={`font-display text-2xl font-bold tracking-tight ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  25%
+                </div>
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  MEASURABLE RESEARCH BRAIN
+                </div>
+                <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                  Pre/post Psychomotor Vigilance Task (PVT ms), motor tapping CV, BLE HRV &amp; blind sham verification.
+                </p>
               </div>
-              <div
-                className={`font-mono-tech text-[10.5px] font-bold ${
-                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
-                }`}
-              >
-                ALANYA STUDIO CONCIERGE
-              </div>
-              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
-                Calm spoken briefings by Alanya with -20 dB vocal ducking and gradual 6-second music bloom.
-              </p>
-            </div>
-            <div className="apple-bento-card rounded-3xl p-5 space-y-1.5">
-              <div
-                className={`font-display text-2xl font-bold tracking-tight ${
-                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
-                }`}
-              >
-                25%
-              </div>
-              <div
-                className={`font-mono-tech text-[10.5px] font-bold ${
-                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
-                }`}
-              >
-                MEASURABLE RESEARCH BRAIN
-              </div>
-              <p className={`text-xs ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
-                Pre/post Psychomotor Vigilance Task (PVT ms), motor tapping CV, BLE HRV &amp; blind sham verification.
-              </p>
             </div>
           </div>
         </section>
 
         {/* SECTION 5: PRICING & BUNDLES BENTO */}
-        <section id="pricing" className="scroll-mt-28 space-y-7">
+        <section id="pricing" className="scroll-mt-36 space-y-7">
           <div className="space-y-1.5 text-center">
             <div
               className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
@@ -1902,7 +2375,7 @@ export function FlagshipShowcaseView({
         </section>
 
         {/* SECTION 6: OFFICIAL DEPARTMENT DIRECTORY & SEO/SCIENCE RESOURCES */}
-        <section id="contact" className="apple-bento-card scroll-mt-28 rounded-3xl p-6 sm:p-8 space-y-6">
+        <section id="contact" className="apple-bento-card scroll-mt-36 rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
               <div
@@ -1961,7 +2434,7 @@ export function FlagshipShowcaseView({
               { role: 'Research & Datasets', email: 'research@nootropic.fm' },
               { role: 'Press & Briefings', email: 'press@nootropic.fm' },
               { role: 'Investor Relations', email: 'investors@nootropic.fm' },
-              { role: 'Founder Desk', email: 'founders@nootropic.fm' },
+              { role: 'Founder Desk · Vasi Cicarac', email: 'founders@nootropic.fm' },
               { role: 'Listener Support', email: 'support@nootropic.fm' },
               { role: 'Privacy & Data Rights', email: 'privacy@nootropic.fm' },
             ].map((dept) => (

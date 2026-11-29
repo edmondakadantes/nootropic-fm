@@ -1087,7 +1087,7 @@ export default function App() {
   return (
     <div
       data-neural-mood={fieldMood}
-      className="relative min-h-dvh flex flex-col overflow-x-hidden bg-[#07090F] transition-colors duration-500"
+      className="relative min-h-dvh flex flex-col overflow-x-clip bg-[#07090F] transition-colors duration-500"
     >
       {/* 2030 Neural-Acoustic OS Live Resonance Field */}
       <AmbientField mood={fieldMood} activePulse={audioActive} themeMode={themeMode} />
