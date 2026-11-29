@@ -73,6 +73,8 @@ export function NeuralVisualizer({
     let prefersReducedMotion = Boolean(motionQuery?.matches);
     const onMotionChange = (e: MediaQueryListEvent) => {
       prefersReducedMotion = e.matches;
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(draw);
     };
     motionQuery?.addEventListener?.('change', onMotionChange);
 
@@ -288,8 +290,8 @@ export function NeuralVisualizer({
       const rgb = (c: [number, number, number], a: number) =>
         `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`;
 
-      // Sample real FFT energy across low/mid/high spectral bins
-      const hasAudio = playing && engine.getFrequencyData(freqData);
+      // Sample real FFT energy across low/mid/high spectral bins (frozen at rest when reduced motion is active)
+      const hasAudio = !prefersReducedMotion && playing && engine.getFrequencyData(freqData);
       let targetBass = 0;
       let targetMid = 0;
       let targetHigh = 0;
@@ -299,27 +301,33 @@ export function NeuralVisualizer({
         for (let i = 28; i < 64; i++) targetHigh += freqData[i];
         targetBass = Math.min(1, targetBass / (8 * 210));
         targetMid = Math.min(1, targetMid / (20 * 195));
-        targetHigh = Math.min(1, targetHigh / (36 * 175));
+        targetHigh = Math.min(1, targetHigh / (36 * 115));
       }
 
-      const attack = 0.28;
-      const release = 0.88;
-      smoothBass =
-        targetBass > smoothBass
-          ? smoothBass + (targetBass - smoothBass) * attack
-          : smoothBass * release;
-      smoothMid =
-        targetMid > smoothMid
-          ? smoothMid + (targetMid - smoothMid) * attack
-          : smoothMid * release;
-      smoothHigh =
-        targetHigh > smoothHigh
-          ? smoothHigh + (targetHigh - smoothHigh) * attack
-          : smoothHigh * release;
+      if (prefersReducedMotion) {
+        smoothBass = 0;
+        smoothMid = 0;
+        smoothHigh = 0;
+      } else {
+        const attack = 0.28;
+        const release = 0.88;
+        smoothBass =
+          targetBass > smoothBass
+            ? smoothBass + (targetBass - smoothBass) * attack
+            : smoothBass * release;
+        smoothMid =
+          targetMid > smoothMid
+            ? smoothMid + (targetMid - smoothMid) * attack
+            : smoothMid * release;
+        smoothHigh =
+          targetHigh > smoothHigh
+            ? smoothHigh + (targetHigh - smoothHigh) * attack
+            : smoothHigh * release;
 
-      if (smoothBass < 0.002) smoothBass = 0;
-      if (smoothMid < 0.002) smoothMid = 0;
-      if (smoothHigh < 0.002) smoothHigh = 0;
+        if (smoothBass < 0.002) smoothBass = 0;
+        if (smoothMid < 0.002) smoothMid = 0;
+        if (smoothHigh < 0.002) smoothHigh = 0;
+      }
 
       if (!prefersReducedMotion && playing) {
         const angularVel = 0.55 + Math.min(3.6, Math.max(0.25, modHz * 0.14));
@@ -597,7 +605,7 @@ export function NeuralVisualizer({
       <canvas
         ref={canvasRef}
         className={`${
-          variant === 'zen' ? 'h-64 sm:h-80' : 'h-28 sm:h-32'
+          variant === 'zen' ? 'h-56 sm:h-72' : 'h-28 sm:h-32'
         } w-full rounded-xl border ${
           isDay
             ? 'border-slate-200 bg-[#F4F8FB]'

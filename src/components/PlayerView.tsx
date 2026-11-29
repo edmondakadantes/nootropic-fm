@@ -1215,6 +1215,14 @@ export function PlayerView({
         carrierMode,
         API_BASE
       );
+      if (engineRef.current) {
+        engineRef.current.adjustModDepth(modMultRef.current);
+        engineRef.current.adjustIntensity(intensityMult);
+        if (rainOverlayPct !== null) {
+          engineRef.current.setRainOverlayLevel(rainOverlayPct / 100);
+        }
+        setTelemetry(engineRef.current.updateElapsed(elapsedRef.current));
+      }
       const activelyRunning = Boolean(engineRef.current?.isActivelyRunning());
       const stillBlocked = !activelyRunning;
       setAudioInterrupted(stillBlocked);
@@ -1314,6 +1322,10 @@ export function PlayerView({
   useEffect(() => {
     return () => {
       bleHrvRef.current?.disconnect();
+      if (steeringTimerRef.current !== null) {
+        window.clearTimeout(steeringTimerRef.current);
+        steeringTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -1645,6 +1657,9 @@ export function PlayerView({
       engineRef.current?.setLayerMonitorMode('full_mix');
     }
     engineRef.current?.adjustModDepth(clamped);
+    if (engineRef.current && audioStarted) {
+      setTelemetry(engineRef.current.updateElapsed(elapsedRef.current));
+    }
     if (delta !== 0) {
       setAdjustments((prev) => [...prev, { atSec: elapsedRef.current, control: 'modulation', delta }]);
     }
@@ -2127,58 +2142,62 @@ export function PlayerView({
             data-testid="tier1-calm-cockpit"
             className="animate-rise glass-stage rounded-2xl p-4 sm:p-6 space-y-5"
           >
-          {/* Zen Cockpit Header: Minimize · Zen · InlineProtocolPill · End */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {onMinimize ? (
+          {/* Zen Cockpit Header: Minimize · Zen · End (Row 1) + InlineProtocolPill (clean full readout) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {onMinimize ? (
+                  <button
+                    type="button"
+                    data-testid="minimize-player-btn"
+                    onClick={onMinimize}
+                    aria-label="Minimize player and browse tabs"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-2.5 py-1.5 text-xs font-semibold text-[#D4D4CE] transition hover:border-white/30 hover:text-[#F3F1EC]"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5 neural-accent-text" />
+                    <span>Minimize</span>
+                  </button>
+                ) : null}
+
                 <button
                   type="button"
-                  data-testid="minimize-player-btn"
-                  onClick={onMinimize}
-                  aria-label="Minimize player and browse tabs"
-                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-3 py-2 text-xs font-semibold text-[#D4D4CE] transition hover:border-white/30 hover:text-[#F3F1EC]"
+                  data-testid="toggle-zen-mode"
+                  onClick={() => setZenMode(true)}
+                  aria-label="Enter Sanctuary Zen Mode"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-2.5 py-1.5 text-xs font-semibold text-[#D4D4CE] transition hover:border-emerald-400/45 hover:text-[#F3F1EC]"
                 >
-                  <Minimize2 className="h-3.5 w-3.5 neural-accent-text" />
-                  <span>Minimize</span>
+                  <Maximize2 className="h-3.5 w-3.5 neural-accent-text" />
+                  <span>Zen</span>
                 </button>
-              ) : null}
+              </div>
 
               <button
                 type="button"
-                data-testid="toggle-zen-mode"
-                onClick={() => setZenMode(true)}
-                aria-label="Enter Sanctuary Zen Mode"
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-[#14161A] px-2.5 py-2 text-xs font-semibold text-[#D4D4CE] transition hover:border-emerald-400/45 hover:text-[#F3F1EC]"
+                onClick={handleEndSession}
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#16181C] px-3 py-1.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1C1F24]"
               >
-                <Maximize2 className="h-3.5 w-3.5 neural-accent-text" />
-                <span>Zen</span>
+                <CheckCircle2 className="h-3.5 w-3.5 neural-accent-text" />
+                {isEphemeral ? 'End Session' : 'End & Rate'}
               </button>
             </div>
 
-            <button
-              type="button"
-              data-testid="inline-protocol-pill"
-              onClick={() => setShowBlueprintSheet(true)}
-              className="inline-flex min-w-0 max-w-full shrink items-center gap-1.5 rounded-full border neural-accent-pill px-3 py-1.5 font-mono-tech text-[10.5px] font-semibold transition hover:opacity-90"
-              title="Open protocol citations & fidelity blueprint"
-            >
-              <BookOpen className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                {telemetry.currentModHz > 0 && layerMonitor !== 'music_only'
-                  ? `${telemetry.currentModHz} Hz`
-                  : activeVibeDisplay.label}{' '}
-                · {shortStudyCite} · DOI ↗
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleEndSession}
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-[#16181C] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30 hover:bg-[#1C1F24]"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5 neural-accent-text" />
-              {isEphemeral ? 'End Session' : 'End & Rate'}
-            </button>
+            <div className="flex justify-center">
+              <button
+                type="button"
+                data-testid="inline-protocol-pill"
+                onClick={() => setShowBlueprintSheet(true)}
+                className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-full border neural-accent-pill px-3 py-1 font-mono-tech text-[10.5px] font-semibold transition hover:opacity-90"
+                title="Open protocol citations & fidelity blueprint"
+              >
+                <BookOpen className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  {telemetry.currentModHz > 0 && layerMonitor !== 'music_only'
+                    ? `${telemetry.currentModHz} Hz`
+                    : activeVibeDisplay.label}{' '}
+                  · {shortStudyCite} · DOI ↗
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Centerpiece Breathing & Progress Ring */}
@@ -2330,6 +2349,12 @@ export function PlayerView({
             elapsedSec={elapsedSec}
             targetState={recommendation.targetState}
             hasIsoBridge={Boolean(recommendation.executableSpec?.entrainment.isoBridge)}
+            isoBridgeStabilizeSec={
+              recommendation.executableSpec?.entrainment.isoBridge?.stabilizeDurationSec
+            }
+            isoBridgeRampSec={
+              recommendation.executableSpec?.entrainment.isoBridge?.rampDurationSec
+            }
             phase={telemetry.phase}
             themeMode={themeMode}
           />
@@ -2354,17 +2379,17 @@ export function PlayerView({
                 data-testid="steer-soften"
                 onClick={() => handleLiveSteer('soften')}
                 aria-pressed={modMult <= 0.78}
-                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                className={`flex flex-row items-center justify-between sm:flex-col sm:items-start gap-1.5 sm:gap-1 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
                   modMult <= 0.78
                     ? 'neural-active-surface text-[#F3F1EC]'
                     : 'steering-paddle'
                 }`}
               >
-                <span className="inline-flex items-center gap-1.5">
+                <span className="flex w-full items-center justify-between gap-1.5">
                   <Sparkles className="h-3.5 w-3.5 shrink-0 neural-accent-text" />
-                  <span>Soften Intensity</span>
+                  <span className="font-mono-tech text-[9.5px] opacity-80">Min</span>
                 </span>
-                <span className="font-mono-tech text-[9.5px] opacity-80">Min</span>
+                <span className="whitespace-nowrap text-[11.5px]">Soften Intensity</span>
               </button>
 
               <button
@@ -2372,17 +2397,17 @@ export function PlayerView({
                 data-testid="steer-deeper"
                 onClick={() => handleLiveSteer('deeper')}
                 aria-pressed={modMult >= 1.24}
-                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                className={`flex flex-row items-center justify-between sm:flex-col sm:items-start gap-1.5 sm:gap-1 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
                   modMult >= 1.24
                     ? 'neural-active-surface text-[#F3F1EC]'
                     : 'steering-paddle'
                 }`}
               >
-                <span className="inline-flex items-center gap-1.5">
+                <span className="flex w-full items-center justify-between gap-1.5">
                   <Zap className="h-3.5 w-3.5 shrink-0 neural-accent-text" />
-                  <span>Lock Deeper</span>
+                  <span className="font-mono-tech text-[9.5px] opacity-80">Max</span>
                 </span>
-                <span className="font-mono-tech text-[9.5px] opacity-80">Max</span>
+                <span className="whitespace-nowrap text-[11.5px]">Lock Deeper</span>
               </button>
 
               <button
@@ -2390,19 +2415,19 @@ export function PlayerView({
                 data-testid="steer-rain-cocoon"
                 onClick={() => handleLiveSteer('rain')}
                 aria-pressed={rainOverlayPct !== null && rainOverlayPct >= 35}
-                className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
+                className={`flex flex-row items-center justify-between sm:flex-col sm:items-start gap-1.5 sm:gap-1 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${
                   rainOverlayPct !== null && rainOverlayPct >= 35
                     ? 'neural-active-surface text-[#F3F1EC]'
                     : 'steering-paddle'
                 }`}
               >
-                <span className="inline-flex items-center gap-1.5">
+                <span className="flex w-full items-center justify-between gap-1.5">
                   <CloudRain className="h-3.5 w-3.5 shrink-0 neural-accent-text" />
-                  <span>Rain Cocoon</span>
+                  <span className="font-mono-tech text-[9.5px] opacity-80">
+                    {rainOverlayPct !== null && rainOverlayPct >= 35 ? `${rainOverlayPct}%` : '45%'}
+                  </span>
                 </span>
-                <span className="font-mono-tech text-[9.5px] opacity-80">
-                  {rainOverlayPct !== null && rainOverlayPct >= 35 ? `${rainOverlayPct}%` : '45%'}
-                </span>
+                <span className="whitespace-nowrap text-[11.5px]">Rain Cocoon</span>
               </button>
             </div>
           </div>
@@ -3370,10 +3395,10 @@ export function PlayerView({
       {zenMode && !minimized && (
         <div
           data-testid="sanctuary-zen-overlay"
-          className="fixed inset-0 z-40 flex flex-col justify-between overflow-y-auto sanctuary-zen-canvas p-4 sm:p-8"
+          className="fixed inset-0 z-40 flex flex-col justify-between overflow-y-auto sanctuary-zen-canvas px-3.5 py-3 sm:p-6"
         >
-          <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3">
-            <div className="inline-flex min-w-0 items-center gap-2 rounded-full border neural-accent-pill px-3.5 py-1.5 font-mono-tech text-[10.5px] font-semibold">
+          <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-2.5">
+            <div className="inline-flex min-w-0 items-center gap-2 rounded-full border neural-accent-pill px-3 py-1 font-mono-tech text-[10.5px] font-semibold">
               <span className="h-2 w-2 shrink-0 rounded-full neural-dot" />
               <span className="truncate">
                 {TARGET_LABELS[recommendation.targetState]} ·{' '}
@@ -3384,7 +3409,7 @@ export function PlayerView({
               type="button"
               data-testid="exit-zen-mode"
               onClick={() => setZenMode(false)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#14161A] px-3.5 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-emerald-400/50"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#14161A] px-3 py-1.5 text-xs font-semibold text-[#F3F1EC] transition hover:border-emerald-400/50"
             >
               <Minimize2 className="h-3.5 w-3.5 neural-accent-text" />
               <span>Exit Zen</span>
@@ -3394,8 +3419,8 @@ export function PlayerView({
             </button>
           </div>
 
-          <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center space-y-5 py-6">
-            <div className="glass-stage rounded-3xl p-4 sm:p-6 space-y-4">
+          <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center py-2.5 sm:py-4">
+            <div className="glass-stage rounded-3xl p-3.5 sm:p-5 space-y-3">
               <NeuralVisualizer
                 engine={engineRef.current}
                 isPlaying={isPlaying}
@@ -3419,16 +3444,22 @@ export function PlayerView({
                 elapsedSec={elapsedSec}
                 targetState={recommendation.targetState}
                 hasIsoBridge={Boolean(recommendation.executableSpec?.entrainment.isoBridge)}
+                isoBridgeStabilizeSec={
+                  recommendation.executableSpec?.entrainment.isoBridge?.stabilizeDurationSec
+                }
+                isoBridgeRampSec={
+                  recommendation.executableSpec?.entrainment.isoBridge?.rampDurationSec
+                }
                 phase={telemetry.phase}
                 themeMode={themeMode}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#0B0C0E] px-4 py-3.5">
-                <div className="flex items-center gap-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0B0C0E] px-3.5 py-2.5 sm:px-4 sm:py-3">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => void togglePlay()}
-                    className="btn-aurora inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#0A0B0C]"
+                    className="btn-aurora inline-flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-full text-[#0A0B0C]"
                     aria-label={isPlaying ? 'Pause' : 'Play'}
                   >
                     {isPlaying ? (
@@ -3437,15 +3468,15 @@ export function PlayerView({
                       <Play className="h-5 w-5 translate-x-0.5 fill-[#0A0B0C]" />
                     )}
                   </button>
-                  <div>
-                    <div className="font-mono-tech text-[10px] uppercase tracking-[0.14em] neural-accent-text">
+                  <div className="min-w-0">
+                    <div className="truncate font-mono-tech text-[10px] uppercase tracking-[0.14em] neural-accent-text">
                       {telemetry.hrvActive && telemetry.hrvBreathPhase
                         ? telemetry.hrvBreathPhase === 'inhale'
                           ? 'Inhale · 5s'
                           : 'Exhale · 5s'
                         : telemetry.phaseLabel}
                     </div>
-                    <div className="font-mono-tech text-2xl font-bold tracking-tight text-[#F3F1EC]">
+                    <div className="font-mono-tech text-xl sm:text-2xl font-bold tracking-tight text-[#F3F1EC]">
                       {formatTimer(elapsedSec)}{' '}
                       <span className="text-xs font-normal text-[#8E8E88]">
                         / {recommendation.plannedDurationMin}:00 min
@@ -3457,7 +3488,7 @@ export function PlayerView({
                 <button
                   type="button"
                   onClick={handleEndSession}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#16181C] px-3.5 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-[#16181C] px-3 py-2 text-xs font-semibold text-[#F3F1EC] transition hover:border-white/30"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 neural-accent-text" />
                   <span>{isEphemeral ? 'End Session' : 'End & Rate'}</span>
@@ -3466,8 +3497,8 @@ export function PlayerView({
             </div>
           </div>
 
-          <div className="text-center font-mono-tech text-[10px] uppercase tracking-[0.18em] text-[#8E8E88]">
-            Sanctuary Zen · {activeSourceShort} · Press Esc anytime to return
+          <div className="text-center font-mono-tech text-[10px] uppercase tracking-[0.16em] text-[#8E8E88]">
+            Sanctuary Zen · {activeSourceShort} · Esc to return
           </div>
         </div>
       )}

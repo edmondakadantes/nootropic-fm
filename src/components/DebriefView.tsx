@@ -123,6 +123,9 @@ function MindShiftFlightLogCard({
   pvtPreMs,
   pvtPostMs,
   pvtDeltaMs,
+  onShareFingerprint,
+  sharingCard,
+  shareNote,
 }: {
   startLabel: string;
   targetLabel: string;
@@ -136,8 +139,14 @@ function MindShiftFlightLogCard({
   pvtPostMs: number | null;
   pvtDeltaMs: number | null;
   themeMode?: 'daylight' | 'night';
+  onShareFingerprint?: () => void;
+  sharingCard?: boolean;
+  shareNote?: string | null;
 }) {
   const shiftDelta = postScore - baselineScore;
+  const hasHzInName =
+    typeof frequencyHz === 'number' &&
+    new RegExp(`\\b${frequencyHz}\\s*hz\\b`, 'i').test(armName);
   const pvtLabel =
     pvtDeltaMs !== null
       ? `${pvtPreMs} → ${pvtPostMs} ms (${pvtDeltaMs < 0 ? `${Math.abs(pvtDeltaMs)} ms faster` : pvtDeltaMs === 0 ? 'steady' : `+${pvtDeltaMs} ms`})`
@@ -153,13 +162,26 @@ function MindShiftFlightLogCard({
       className="flight-log-card rounded-2xl p-4 sm:p-5 text-left space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] text-[#34D399]">
+        <span className="font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] neural-accent-text">
           Mind-Shift Flight Log
         </span>
-        <span className="rounded-full border border-white/12 bg-[#141518] px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#D4D4CE]">
-          {armName}
-          {frequencyHz ? ` · ${frequencyHz} Hz` : ''}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full border border-white/12 bg-[#141518] px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#D4D4CE]">
+            {armName}
+            {frequencyHz && !hasHzInName ? ` · ${frequencyHz} Hz` : ''}
+          </span>
+          {onShareFingerprint && (
+            <button
+              type="button"
+              disabled={sharingCard}
+              onClick={onShareFingerprint}
+              className="inline-flex items-center gap-1 rounded-full border neural-accent-pill px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold transition hover:opacity-90 disabled:opacity-60"
+            >
+              <Share2 className="h-3 w-3" />
+              {sharingCard ? 'Exporting...' : 'Share Flight Card'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Start State -> Target Locked Trajectory */}
@@ -218,6 +240,10 @@ function MindShiftFlightLogCard({
           </div>
         )}
       </div>
+
+      {shareNote && onShareFingerprint && (
+        <p className="text-[11px] font-medium neural-accent-text">{shareNote}</p>
+      )}
     </div>
   );
 }
@@ -431,6 +457,9 @@ export function DebriefView({
             pvtPostMs={pvtPostMs}
             pvtDeltaMs={pvtDeltaMs}
             themeMode={themeMode}
+            onShareFingerprint={() => void handleShareFingerprint(deltaPreview)}
+            sharingCard={sharingCard}
+            shareNote={shareNote}
           />
           {freeQuotaReached && !isPro && (
             <div
@@ -603,6 +632,9 @@ export function DebriefView({
             pvtPostMs={pvtPostMs}
             pvtDeltaMs={pvtDeltaMs}
             themeMode={themeMode}
+            onShareFingerprint={() => void handleShareFingerprint(learningUpdate.delta)}
+            sharingCard={sharingCard}
+            shareNote={shareNote}
           />
 
           <div className="grid grid-cols-1 gap-3 text-left sm:grid-cols-3">
@@ -945,7 +977,7 @@ export function DebriefView({
               Your state <strong className="text-[#F3F1EC]">NOW</strong> (started at {baselineScore}/5)
             </span>
             <span
-              className={`font-mono-tech rounded-lg px-3 py-1 text-sm font-bold ${
+              className={`font-mono-tech shrink-0 whitespace-nowrap rounded-lg px-3 py-1 text-sm font-bold ${
                 deltaPreview > 0
                   ? 'bg-emerald-500/15 text-[#34D399]'
                   : deltaPreview < 0

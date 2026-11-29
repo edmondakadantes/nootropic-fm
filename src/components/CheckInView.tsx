@@ -683,30 +683,43 @@ export function CheckInView({
           : effectiveRole === 'student'
             ? 'study'
             : 'office';
-      const ephemeralMode = !researchConsent;
+      const hasValidBeat1Demographics =
+        Number.isFinite(parsedAge) &&
+        parsedAge >= 18 &&
+        parsedAge <= 95 &&
+        Boolean(gender) &&
+        Boolean(role) &&
+        (role !== 'other' || occupationLabel.trim().length >= 2);
+      const canPersistProfile = Boolean(
+        researchConsent && (onboardingComplete || hasValidBeat1Demographics)
+      );
+      const ephemeralMode = !canPersistProfile;
       const activeCuratedGoal = CURATED_GOAL_PRESETS.find((g) => g.slug === ritual.targetState);
 
       await onLaunchUnifiedSession({
-        profileUpdate: {
-          id: profile?.id,
-          displayName: displayName.trim() || undefined,
-          age: effectiveAge,
-          gender: effectiveGender,
-          role: effectiveRole,
-          occupationLabel: occupationLabel.trim() || undefined,
-          texturePref: profile?.texturePref ?? 'warm_organic',
-          noiseSensitivity,
-          defaultDevice: 'headphones',
-          primaryChallenge:
-            micro.coreState === 'fatigued'
-              ? 'fatigue'
-              : micro.coreState === 'stressed' || micro.coreState === 'anxious'
-                ? 'stress'
-                : ritual.targetState === 'sleep_winddown'
-                  ? 'sleep'
-                  : 'distraction',
-          researchConsent,
-        },
+        profileUpdate:
+          canPersistProfile || onboardingComplete
+            ? {
+                id: profile?.id,
+                displayName: displayName.trim() || undefined,
+                age: effectiveAge,
+                gender: effectiveGender,
+                role: effectiveRole,
+                occupationLabel: occupationLabel.trim() || undefined,
+                texturePref: profile?.texturePref ?? 'warm_organic',
+                noiseSensitivity,
+                defaultDevice: 'headphones',
+                primaryChallenge:
+                  micro.coreState === 'fatigued'
+                    ? 'fatigue'
+                    : micro.coreState === 'stressed' || micro.coreState === 'anxious'
+                      ? 'stress'
+                      : ritual.targetState === 'sleep_winddown'
+                        ? 'sleep'
+                        : 'distraction',
+                researchConsent,
+              }
+            : undefined,
         ephemeralMode,
         rawInputText: `${ritual.label} · ${micro.label} -> ${TARGET_LABELS[ritual.targetState]} for ${ritual.durationMin} min`,
         currentState: micro.coreState,
@@ -721,7 +734,7 @@ export function CheckInView({
         environment: effectiveEnv,
         device: 'headphones',
         durationMin: ritual.durationMin,
-        ageOverride: effectiveAge,
+        ageOverride: hasValidBeat1Demographics || onboardingComplete ? effectiveAge : undefined,
         requestedGenre: ritual.genre,
       });
     } finally {

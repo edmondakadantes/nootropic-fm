@@ -1458,13 +1458,13 @@ html[data-theme='daylight'] .flight-log-card {
 }
 
 .flight-deck-step-active {
-  border-color: rgba(52, 211, 153, 0.50);
-  background-color: rgba(16, 185, 129, 0.12);
+  border-color: var(--neural-border, rgba(52, 211, 153, 0.50));
+  background-color: var(--neural-pill-bg, rgba(16, 185, 129, 0.12));
   color: #F3F1EC;
 }
 
 .flight-deck-step-done {
-  border-color: rgba(52, 211, 153, 0.25);
+  border-color: var(--neural-border, rgba(52, 211, 153, 0.25));
   background-color: #10161F;
   color: #D4D4CE;
 }
@@ -1476,8 +1476,8 @@ html[data-theme='daylight'] .flight-log-card {
 }
 
 html[data-theme='daylight'] .flight-deck-step-active {
-  border-color: rgba(4, 120, 87, 0.45);
-  background-color: #E6F7F0;
+  border-color: var(--neural-border, rgba(4, 120, 87, 0.45));
+  background-color: var(--neural-pill-bg, #E6F7F0);
   color: #0F172A;
 }
 
@@ -1494,7 +1494,7 @@ html[data-theme='daylight'] .flight-deck-step-upcoming {
 }
 
 .flight-deck-badge-active {
-  background-color: #34D399;
+  background-color: var(--neural-primary, #34D399);
   color: #05080C;
 }
 
@@ -1504,7 +1504,7 @@ html[data-theme='daylight'] .flight-deck-step-upcoming {
 }
 
 html[data-theme='daylight'] .flight-deck-badge-active {
-  background-color: #047857;
+  background-color: var(--neural-primary, #047857);
   color: #FFFFFF;
 }
 
