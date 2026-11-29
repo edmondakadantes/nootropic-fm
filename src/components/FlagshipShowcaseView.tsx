@@ -218,7 +218,7 @@ export function FlagshipShowcaseView({
   const [showProductDock, setShowProductDock] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [activeDockSection, setActiveDockSection] = useState<
-    'overview' | 'earbuds-3d' | 'demo' | 'hardware'
+    'overview' | 'earbuds-3d' | 'demo' | 'hardware' | 'investors'
   >('overview');
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
@@ -253,11 +253,14 @@ export function FlagshipShowcaseView({
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       setScrollProgress(Math.max(0, Math.min(1, y / maxScroll)));
 
+      const invEl = document.getElementById('investors');
       const hwEl = document.getElementById('hardware');
       const demoEl = document.getElementById('demo');
       const earbudsEl = document.getElementById('earbuds-3d');
       const pivot = window.innerHeight * 0.36;
-      if (hwEl && hwEl.getBoundingClientRect().top <= pivot) {
+      if (invEl && invEl.getBoundingClientRect().top <= pivot) {
+        setActiveDockSection('investors');
+      } else if (hwEl && hwEl.getBoundingClientRect().top <= pivot) {
         setActiveDockSection('hardware');
       } else if (demoEl && demoEl.getBoundingClientRect().top <= pivot) {
         setActiveDockSection('demo');
@@ -660,7 +663,7 @@ export function FlagshipShowcaseView({
                   isDay ? 'text-[#065F46]' : 'text-[#34D399]'
                 }`}
               >
-                Neural Tuning AI
+                AI to Tune Your Mind
               </div>
             </div>
           </button>
@@ -858,6 +861,7 @@ export function FlagshipShowcaseView({
             { id: 'earbuds-3d', href: '#earbuds-3d', label: '3D Inside', shortLabel: '3D' },
             { id: 'demo', href: '#demo', label: 'Hear the Shift', shortLabel: 'Shift' },
             { id: 'hardware', href: '#hardware', label: 'Lineup', shortLabel: 'Lineup' },
+            { id: 'investors', href: '#investors', label: 'Master Plan', shortLabel: 'Plan' },
           ].map((item) => {
             const active = activeDockSection === item.id;
             return (
@@ -975,30 +979,45 @@ export function FlagshipShowcaseView({
             </div>
           </div>
 
-          {/* Row 2: Monumental Spatial Editorial Typography + 2 Primary CTAs */}
+          {/* Row 2: Category Anchor Strip + Monumental Spatial Typography + 2 Primary CTAs */}
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-end lg:justify-between lg:gap-8">
             <div className="max-w-[760px] space-y-1 sm:space-y-2">
+              <div
+                data-testid="hero-paradigm-strip"
+                className={`inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-full border px-2.5 py-0.5 font-mono-tech text-[8.5px] font-bold uppercase tracking-[0.08em] sm:px-3 sm:py-1 sm:text-[10.5px] sm:tracking-[0.12em] ${
+                  isDay
+                    ? 'border-emerald-700/25 bg-[#E6F7F0] text-[#065F46]'
+                    : 'border-emerald-400/30 bg-emerald-500/10 text-[#34D399]'
+                }`}
+              >
+                <span>Text Has AI</span>
+                <span aria-hidden="true">·</span>
+                <span>Video Has AI</span>
+                <span aria-hidden="true">·</span>
+                <span>Now Your Mind Has AI</span>
+              </div>
               <h1
                 className={`flagship-hero-title font-display font-bold ${
                   isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
                 }`}
               >
-                Feel the Shift.{' '}
-                <span className="text-aurora">Tune Live.</span>
+                AI to Tune{' '}
+                <span className="text-aurora whitespace-nowrap">Your Mind.</span>
               </h1>
               <p
                 className={`max-w-2xl text-[12px] leading-snug sm:text-base sm:leading-relaxed ${
                   isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
                 }`}
               >
-                Ordinary earbuds play blind.{' '}
-                <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>Earbuds Pro</strong>{' '}
-                sense your pulse and tension inside your ear to tune your sound live — or test the
-                AI studio free on{' '}
+                Other AI generates text, images, or video on screens.{' '}
+                <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>NootropicFM</strong>{' '}
+                reads your state live and generates exact 48 kHz sound for deep focus, calm, or flow
+                on any headphones at{' '}
                 <code className={`font-mono-tech font-semibold ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
                   app.nootropic.fm
-                </code>
-                .
+                </code>{' '}
+                today, and autonomous in-ear tomorrow with{' '}
+                <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>Earbuds Pro</strong>.
               </p>
             </div>
 
@@ -2273,7 +2292,272 @@ export function FlagshipShowcaseView({
           </div>
         </section>
 
-        {/* SECTION 5: PRICING & BUNDLES BENTO */}
+        {/* SECTION 5: THE NEXT AI CATEGORY & 3-STAGE MASTER PLAN (#investors) */}
+        <section id="investors" className="scroll-mt-36 space-y-8">
+          <div
+            className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
+              isDay ? 'border-slate-900/10' : 'border-white/10'
+            }`}
+          >
+            <div className="max-w-3xl space-y-1.5">
+              <div
+                className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                  isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                THE NEXT AI CATEGORY &amp; 3-STAGE MASTER PLAN
+              </div>
+              <h2
+                className={`font-display text-2xl font-bold tracking-[-0.03em] sm:text-4xl ${
+                  isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                }`}
+              >
+                After Text, Image, and Video Comes Human State.
+              </h2>
+            </div>
+            <span
+              className={`rounded-full border px-3.5 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+                isDay
+                  ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46]'
+                  : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
+              }`}
+            >
+              Software Live · Hardware Pilot · Unscrapable Moat
+            </span>
+          </div>
+
+          {/* AI Category Progression Map */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                era: '01 · GENERATIVE TEXT',
+                leader: 'OpenAI',
+                domain: 'Language & Reasoning',
+                output: 'Generates words and code on a screen.',
+                featured: false,
+              },
+              {
+                era: '02 · GENERATIVE IMAGE',
+                leader: 'Midjourney',
+                domain: 'Visual Synthesis',
+                output: 'Generates pixels and art on a screen.',
+                featured: false,
+              },
+              {
+                era: '03 · GENERATIVE VIDEO',
+                leader: 'Higgsfield · Runway',
+                domain: 'Motion & Cinema',
+                output: 'Generates video frames on a screen.',
+                featured: false,
+              },
+              {
+                era: '04 · GENERATIVE HUMAN STATE',
+                leader: 'NootropicFM',
+                domain: 'AI to Tune Your Mind',
+                output:
+                  'Closed-loop 48 kHz sound plus in-ear sensors tuning focus, calm, and flow in real time.',
+                featured: true,
+              },
+            ].map((node) => (
+              <div
+                key={node.era}
+                className={`flex flex-col justify-between rounded-3xl p-5 space-y-3 ${
+                  node.featured ? 'apple-bento-card-featured' : 'swiss-bento-card'
+                }`}
+              >
+                <div className="space-y-1.5">
+                  <div
+                    className={`font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] ${
+                      node.featured
+                        ? isDay
+                          ? 'text-[#065F46]'
+                          : 'text-[#34D399]'
+                        : isDay
+                          ? 'text-[#475569]'
+                          : 'text-[#94A3B8]'
+                    }`}
+                  >
+                    {node.era}
+                  </div>
+                  <div
+                    className={`font-display text-xl font-bold tracking-tight ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                    }`}
+                  >
+                    {node.leader}
+                  </div>
+                  <div
+                    className={`text-xs font-semibold ${
+                      node.featured
+                        ? isDay
+                          ? 'text-[#065F46]'
+                          : 'text-[#34D399]'
+                        : isDay
+                          ? 'text-[#0369A1]'
+                          : 'text-[#38BDF8]'
+                    }`}
+                  >
+                    {node.domain}
+                  </div>
+                </div>
+                <p
+                  className={`text-xs leading-relaxed ${
+                    isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                  }`}
+                >
+                  {node.output}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {/* 3-Stage Master Plan */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {[
+              {
+                stage: 'STAGE 01 · LIVE EVERYWHERE TODAY',
+                badge: 'app.nootropic.fm',
+                title: 'Zero-Friction Browser AI on Any Headphones',
+                body: 'Our 48 kHz AudioWorklet DSP runs natively on client devices worldwide at near-zero marginal compute, turning hundreds of millions of existing headphones into an instant state-tuning studio verified by 20-Trial PVT speed and 25% blind sham controls.',
+                footer: 'LIVE NOW · 48 KHZ CLIENT DSP + PVT PROOF',
+                featured: false,
+              },
+              {
+                stage: 'STAGE 02 · CLOSED-LOOP AUTOPILOT',
+                badge: 'Earbuds Pro · $249',
+                title: 'The Ear Canal as Pure Biometric Interface',
+                body: 'Earbuds Pro sit millimeters from carotid blood flow and inner-ear thermal shifts. Optical PPG pulse, warmth sensing, dual drivers, and lossless 24-bit/48 kHz wireless close the biological loop automatically with zero watch or phone taps.',
+                footer: 'ACTIVE HK / SHENZHEN PILOT SUPPLY CHAIN',
+                featured: false,
+              },
+              {
+                stage: 'STAGE 03 · PROPRIETARY STATE OS',
+                badge: 'Unscrapable Moat',
+                title: 'A Human-State Dataset Big AI Cannot Scrape',
+                body: 'Every consented session pairs live [Biometric Signal + Acoustic Vector -> Verified Focus or Calm Delta]. Foundation model labs can scrape the public web; only closed-loop in-ear acoustics earn real-time human cognitive telemetry.',
+                footer: 'EMPIRICAL-BAYES NEURAL STATE FLYWHEEL',
+                featured: true,
+              },
+            ].map((item) => (
+              <div
+                key={item.stage}
+                className={`flex flex-col justify-between rounded-3xl p-6 space-y-5 ${
+                  item.featured ? 'apple-bento-card-featured' : 'apple-bento-card'
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`font-mono-tech text-[10px] font-bold uppercase tracking-[0.14em] ${
+                        isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                      }`}
+                    >
+                      {item.stage}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 font-mono-tech text-[9.5px] font-semibold ${
+                        isDay
+                          ? 'border-slate-900/12 bg-white text-[#334155]'
+                          : 'border-white/12 bg-[#080C12] text-[#CBD5E1]'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  </div>
+                  <h3
+                    className={`font-display text-lg font-bold tracking-tight ${
+                      isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                    }`}
+                  >
+                    {item.title}
+                  </h3>
+                  <p
+                    className={`text-xs leading-relaxed ${
+                      isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                    }`}
+                  >
+                    {item.body}
+                  </p>
+                </div>
+                <div
+                  className={`border-t pt-3 font-mono-tech text-[10px] font-bold uppercase tracking-wider ${
+                    isDay
+                      ? 'border-slate-900/10 text-[#065F46]'
+                      : 'border-white/10 text-[#34D399]'
+                  }`}
+                >
+                  {item.footer}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* 3-Second Direct Line: Strategic Partners & Tier-1 Investors */}
+          <div className="apple-bento-card-featured rounded-3xl p-6 sm:p-8">
+            <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+              <div className="max-w-2xl space-y-2">
+                <div
+                  className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
+                    isDay ? 'text-[#065F46]' : 'text-[#34D399]'
+                  }`}
+                >
+                  3-SECOND DIRECT LINE · PRE-SEED ROUND OPEN ($450K TARGET)
+                </div>
+                <h3
+                  className={`font-display text-xl font-bold tracking-tight sm:text-2xl ${
+                    isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'
+                  }`}
+                >
+                  Strategic AI, Silicon &amp; Venture Leaders: Talk Directly to the Founder.
+                </h3>
+                <p
+                  className={`text-xs leading-relaxed sm:text-sm ${
+                    isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
+                  }`}
+                >
+                  The 48 kHz engine is deployed, blinded sham + 20-Trial PVT verification is live,
+                  and Hong Kong / Shenzhen ODM engagement is active. Review the full institutional
+                  memo or write directly to founder{' '}
+                  <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>Vasi Cicarac</strong>.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <a
+                  href="/investors/"
+                  className="btn-aurora inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold sm:text-sm"
+                >
+                  <span>Read Investor Memo</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </a>
+                <a
+                  href="mailto:investors@nootropic.fm?subject=NootropicFM%20%E2%80%94%20AI%20to%20Tune%20Your%20Mind%20Conversation"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                    isDay
+                      ? 'border-slate-900/15 bg-white text-[#0F172A] hover:border-slate-900/35'
+                      : 'border-white/18 bg-[#0D131D] text-[#F5F5F7] hover:border-white/35'
+                  }`}
+                >
+                  <Mail className={`h-3.5 w-3.5 ${isDay ? 'text-[#047857]' : 'text-[#34D399]'}`} />
+                  <span>investors@nootropic.fm</span>
+                </a>
+                <a
+                  href="mailto:founders@nootropic.fm?subject=Strategic%20Direct%20Line%20%E2%80%94%20NootropicFM"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2.5 text-xs font-semibold transition ${
+                    isDay
+                      ? 'border-slate-900/15 bg-white text-[#0F172A] hover:border-slate-900/35'
+                      : 'border-white/18 bg-[#0D131D] text-[#F5F5F7] hover:border-white/35'
+                  }`}
+                >
+                  <span>founders@nootropic.fm</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 6: PRICING & BUNDLES BENTO */}
         <section id="pricing" className="scroll-mt-36 space-y-7">
           <div className="space-y-1.5 text-center">
             <div
