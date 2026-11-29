@@ -136,7 +136,11 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
         }`}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b pb-4 border-slate-900/10 dark:border-white/10">
+        <div
+          className={`flex items-start justify-between gap-3 border-b pb-4 ${
+            isDay ? 'border-slate-900/10' : 'border-white/10'
+          }`}
+        >
           <div className="space-y-1.5">
             <div
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono-tech text-[10px] font-bold uppercase tracking-[0.16em] ${
@@ -145,7 +149,7 @@ export function SoundSystemsModal({ profileId, onClose }: SoundSystemsModalProps
                   : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
               }`}
             >
-              <Radio className="h-3 w-3" />
+              <Radio className="h-3 w-3 shrink-0" />
               NootropicFM Sound Systems · Acoustic Hardware Lab
             </div>
             <h2

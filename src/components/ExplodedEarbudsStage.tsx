@@ -362,10 +362,15 @@ function BiometricCoherenceWave({
     };
 
     renderFrame();
+    const onResize = () => {
+      if (prefersReducedMotion) renderFrame();
+    };
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      window.removeEventListener('resize', onResize);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [isDay, prefersReducedMotion]);
+  }, [isDay, prefersReducedMotion, coherence]);
 
   const statusLabel =
     coherence < 0.35 ? 'SENSING TENSION' : coherence < 0.85 ? 'LOCKING PHASE' : 'CALM COHERENCE';
@@ -417,7 +422,7 @@ function BiometricCoherenceWave({
         >
           <span className="truncate max-w-[170px]">{activeLabel}</span>
           <span className={isDay ? 'text-[#065F46] font-bold' : 'text-[#34D399] font-bold'}>
-            {Math.round(coherence * 100)}% LOCK
+            {Math.round(coherence * 100)}% COHERENCE
           </span>
         </div>
       </div>
@@ -770,8 +775,11 @@ export function ExplodedEarbudsStage({
       if (window.innerWidth >= 1024 && runway && runway.offsetHeight > vh + 120) {
         // Desktop Sticky Scroll-Pinned Runway (~250vh)
         const runwayRect = runway.getBoundingClientRect();
-        const scrollable = Math.max(240, runwayRect.height - vh);
-        const traveled = Math.max(0, Math.min(scrollable, 118 - runwayRect.top));
+        const stickyEl = runway.firstElementChild as HTMLElement | null;
+        const stickyH = stickyEl ? stickyEl.offsetHeight : vh * 0.8;
+        const topPin = window.innerWidth >= 1280 ? 114 : 144;
+        const scrollable = Math.max(240, runwayRect.height - stickyH - 40);
+        const traveled = Math.max(0, Math.min(scrollable, topPin - runwayRect.top));
         progress = traveled / scrollable;
       } else {
         // Mobile / Tablet unpinned natural scroll mapping
@@ -793,6 +801,7 @@ export function ExplodedEarbudsStage({
       }
     };
 
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleScroll);
@@ -1031,11 +1040,11 @@ export function ExplodedEarbudsStage({
             <circle cx={activeAnchorX} cy={activeAnchorY} r="5" fill={strokeColor} />
           </svg>
 
-          <div className="exploded-hud-card pointer-events-none absolute left-2.5 top-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 rounded-full border px-3 py-1 backdrop-blur-md">
+          <div className="exploded-hud-card pointer-events-none absolute left-2.5 top-2.5 right-2.5 flex items-center justify-between gap-2 rounded-full border px-3 py-1 backdrop-blur-md">
             <span className="ehud-accent min-w-0 font-mono-tech text-[10px] font-bold uppercase tracking-wider truncate">
               {chapter.partTag}
             </span>
-            <span className="ehud-title text-[10.5px] font-semibold">
+            <span className="ehud-title hidden sm:inline shrink-0 text-[10.5px] font-semibold">
               {chapter.wowHeadline}
             </span>
           </div>
@@ -1095,12 +1104,11 @@ export function ExplodedEarbudsStage({
   const theaterBlock = (
     <div ref={stageContainerRef} className="space-y-5">
       <div ref={runwayRef} className="lg:relative lg:min-h-[250vh]">
-        <div className="space-y-3 lg:sticky lg:top-[118px] lg:z-10">
+        <div className="space-y-2.5 lg:sticky lg:top-[144px] xl:top-[114px] lg:z-10">
           {/* Full-Bleed 16:9 Seamless Video Stage (Zero Box-in-Box Borders; 1:1 1200x675 Coordinate Lock) */}
           <div
             ref={cinemaViewportRef}
-            style={{ maxWidth: 'min(100%, calc((100vh - 320px) * 16 / 9))' }}
-            className="exploded-cinema-viewport relative mx-auto aspect-[16/9] w-full overflow-hidden rounded-2xl sm:rounded-3xl"
+            className="exploded-cinema-viewport relative mx-auto aspect-[16/9] w-full lg:max-w-[min(100%,calc((100vh-388px)*16/9))] xl:max-w-[min(100%,calc((100vh-356px)*16/9))] overflow-hidden rounded-2xl sm:rounded-3xl"
           >
             <video
               key={isDay ? 'day' : 'night'}
@@ -1299,12 +1307,12 @@ export function ExplodedEarbudsStage({
           {/* Sleek Apple Scrubber & Playback Control Bar */}
           <div className="apple-glass-bar rounded-2xl px-4 py-2.5 sm:px-5">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono-tech">
-                <span className={`font-bold uppercase tracking-wider ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono-tech">
+                <span className={`whitespace-nowrap font-bold uppercase tracking-wider ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
                   Inside View (6 Layers)
                 </span>
-                <span className={isDay ? 'text-[#475569]' : 'text-[#94A3B8]'}>↔</span>
-                <span className={`font-bold uppercase tracking-wider ${isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'}`}>
+                <span className={`whitespace-nowrap font-bold uppercase tracking-wider ${isDay ? 'text-[#0F172A]' : 'text-[#F5F5F7]'}`}>
+                  <span className={isDay ? 'text-[#475569] mr-1.5' : 'text-[#94A3B8] mr-1.5'}>↔</span>
                   Snapped Together ({assemblyPct}%)
                 </span>
               </div>
@@ -1615,7 +1623,7 @@ export function ExplodedEarbudsStage({
 
   if (heroEmbedded) {
     return (
-      <div id="earbuds-3d" data-testid="exploded-earbuds-stage" className="scroll-mt-28">
+      <div id="earbuds-3d" data-testid="exploded-earbuds-stage" className="scroll-mt-36 xl:scroll-mt-32">
         {theaterBlock}
       </div>
     );
@@ -1625,7 +1633,7 @@ export function ExplodedEarbudsStage({
     <section
       id="earbuds-3d"
       data-testid="exploded-earbuds-stage"
-      className="scroll-mt-28 space-y-6 py-4"
+      className="scroll-mt-36 xl:scroll-mt-32 space-y-6 py-4"
     >
       {/* Standalone Header */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

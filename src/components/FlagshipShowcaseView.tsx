@@ -359,7 +359,12 @@ export function FlagshipShowcaseView({
     };
 
     renderCymatics();
+    const onResize = () => {
+      if (prefersReducedMotion) renderCymatics();
+    };
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      window.removeEventListener('resize', onResize);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [isDay, prefersReducedMotion]);
@@ -522,7 +527,12 @@ export function FlagshipShowcaseView({
     };
 
     draw();
+    const onResize = () => {
+      if (prefersReducedMotion && !demoPlaying) draw();
+    };
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
+      window.removeEventListener('resize', onResize);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [demoMode, demoPlaying, isDay, prefersReducedMotion]);
@@ -1320,7 +1330,11 @@ export function FlagshipShowcaseView({
 
         {/* SECTION 2: 30-SECOND SPLIT-WAVE ACOUSTIC STAGE ("SEE & HEAR THE SHIFT") */}
         <section id="demo" className="scroll-mt-36 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5 border-slate-900/10 dark:border-white/10">
+          <div
+            className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
+              isDay ? 'border-slate-900/10' : 'border-white/10'
+            }`}
+          >
             <div className="space-y-1.5">
               <div
                 className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
@@ -1431,17 +1445,44 @@ export function FlagshipShowcaseView({
                   <Activity className="h-3.5 w-3.5" />
                   Split-Wave Acoustic Stage · {DEMO_MODES.find((x) => x.id === demoMode)?.label}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 font-mono-tech text-[10px] font-semibold">
-                  <span className={isDay ? 'text-[#475569]' : 'text-[#94A3B8]'}>
-                    --- BLIND BASELINE
+                <div className="flex flex-wrap items-center gap-3 font-mono-tech text-[10px] font-semibold">
+                  <span className={`inline-flex items-center gap-1.5 ${isDay ? 'text-[#475569]' : 'text-[#94A3B8]'}`}>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-block w-3.5 border-b-2 border-dashed ${
+                        isDay ? 'border-slate-500/70' : 'border-slate-400/70'
+                      }`}
+                    />
+                    BLIND BASELINE
                   </span>
-                  <span className={isDay ? 'text-[#065F46]' : 'text-[#34D399]'}>
-                    {demoMode === 'huggins_600'
-                      ? 'L+R DICHOTIC 600 HZ'
-                      : demoMode === 'signature_6x40'
-                        ? '6×40 HZ PULSE'
-                        : 'FLAT CARRIER'}
-                  </span>
+                  {demoMode === 'huggins_600' ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className={`inline-flex items-center gap-1 ${isDay ? 'text-[#0369A1]' : 'text-[#38BDF8]'}`}>
+                        <span aria-hidden="true" className={`inline-block h-0.5 w-3 rounded-full ${isDay ? 'bg-[#0369A1]' : 'bg-[#38BDF8]'}`} />
+                        L REF
+                      </span>
+                      <span className={`inline-flex items-center gap-1 ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+                        <span aria-hidden="true" className={`inline-block h-0.5 w-3 rounded-full ${isDay ? 'bg-[#047857]' : 'bg-[#34D399]'}`} />
+                        R 180° 600 HZ
+                      </span>
+                    </span>
+                  ) : (
+                    <span className={`inline-flex items-center gap-1.5 ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
+                      <span
+                        aria-hidden="true"
+                        className={`inline-block h-0.5 w-3.5 rounded-full ${
+                          demoMode === 'flat'
+                            ? isDay
+                              ? 'bg-[#1E40AF]'
+                              : 'bg-[#93C5FD]'
+                            : isDay
+                              ? 'bg-[#047857]'
+                              : 'bg-[#34D399]'
+                        }`}
+                      />
+                      {demoMode === 'signature_6x40' ? '6×40 HZ PULSE' : 'FLAT CARRIER'}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1503,7 +1544,11 @@ export function FlagshipShowcaseView({
 
         {/* SECTION 3: ASYMMETRIC PRECISION BENTO + COMPARISON TABLE + LINEUP + WAITLIST */}
         <section id="hardware" className="scroll-mt-36 space-y-8">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5 border-slate-900/10 dark:border-white/10">
+          <div
+            className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
+              isDay ? 'border-slate-900/10' : 'border-white/10'
+            }`}
+          >
             <div className="space-y-2 max-w-3xl">
               <div
                 className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
@@ -1654,7 +1699,11 @@ export function FlagshipShowcaseView({
                 data-testid="earbuds-comparison-table"
                 className="swiss-bento-card rounded-3xl p-5 sm:col-span-2 sm:p-6 space-y-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-slate-900/10 dark:border-white/10">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 border-b pb-3 ${
+                    isDay ? 'border-slate-900/10' : 'border-white/10'
+                  }`}
+                >
                   <span
                     className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
                       isDay ? 'text-[#065F46]' : 'text-[#34D399]'
@@ -1988,7 +2037,11 @@ export function FlagshipShowcaseView({
 
         {/* SECTION 4: THE AUDIO STUDIO PLATFORM BENTO (app.nootropic.fm) */}
         <section id="platform" className="scroll-mt-36 space-y-8">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-5 border-slate-900/10 dark:border-white/10">
+          <div
+            className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
+              isDay ? 'border-slate-900/10' : 'border-white/10'
+            }`}
+          >
             <div className="space-y-1.5 max-w-2xl">
               <div
                 className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
