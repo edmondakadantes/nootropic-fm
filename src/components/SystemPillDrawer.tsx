@@ -20,6 +20,7 @@ import type { CircadianPreference } from '../lib/circadianTheme';
 import { isNativePlayStoreApp } from '../lib/platform';
 import type { PrivacyResolution } from '../lib/privacyGuard';
 import { NeuralPassCard } from './NeuralFingerprintPass';
+import { ReferralPanel } from './ReferralPanel';
 
 interface SystemPillDrawerProps {
   open: boolean;
@@ -316,8 +317,10 @@ export function SystemPillDrawer({
           </button>
         </div>
 
-        {/* Section 4: Membership & Data Sovereignty */}
-        <div className="space-y-2 rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5">
+        {/* Section 4: Membership, Referrals & Data Sovereignty */}
+        <div className="space-y-2.5 rounded-xl border border-white/10 bg-[#0B0C0E] p-3.5">
+          <ReferralPanel profile={profile} compact />
+
           {!isNativePlayStoreApp() && (
             <button
               type="button"

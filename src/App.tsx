@@ -13,6 +13,7 @@ import {
   formatProfileSummary,
   type AppRuntimeConfig,
   type CurrentState,
+  type EnergyTier,
   type LiveAdjustment,
   type MusicGenreChoice,
   type OutputDevice,
@@ -87,10 +88,15 @@ const UpgradeProModal = lazy(() =>
 );
 import {
   api,
+  captureAttributionFromUrl,
   clearStoredProfileAuth,
   getStoredProfileAuth,
   saveStoredProfileAuth,
 } from './lib/api';
+import {
+  FoundingBetaBanner,
+  FoundingReservationModal,
+} from './components/FoundingBetaBannerAndModal';
 import {
   buildInstantQuickTryRecommendation,
   buildStateGoalQuickRecommendation,
@@ -113,6 +119,9 @@ const InsightsView = lazy(() =>
 const HugginsCheckModal = lazy(() =>
   import('./components/HugginsCheckModal').then((m) => ({ default: m.HugginsCheckModal }))
 );
+const AdminFunnelView = lazy(() =>
+  import('./components/AdminFunnelView').then((m) => ({ default: m.AdminFunnelView }))
+);
 
 type Screen =
   | 'studio_home'
@@ -123,7 +132,8 @@ type Screen =
   | 'reveal'
   | 'player'
   | 'debrief'
-  | 'insights';
+  | 'insights'
+  | 'admin';
 
 const SHOWCASE_TARGETS = new Set<TargetState>([
   'deep_flow',
@@ -212,6 +222,7 @@ export default function App() {
   const [showProModal, setShowProModal] = useState(false);
   const [showSoundSystemsModal, setShowSoundSystemsModal] = useState(false);
   const [showHugginsModal, setShowHugginsModal] = useState(false);
+  const [showReserveModal, setShowReserveModal] = useState(false);
   const [disclosureTick, setDisclosureTick] = useState(0);
   const [circadianPref, setCircadianPref] = useState<CircadianPreference>(() =>
     readCircadianPreference()
@@ -327,6 +338,17 @@ export default function App() {
     startStateLabel?: string;
     targetStateLabel?: string;
     freeQuotaReached?: boolean;
+    claimSnapshot?: {
+      currentState: CurrentState;
+      targetState: TargetState;
+      environment: SessionEnvironment;
+      device: OutputDevice;
+      armId: string;
+      musicGenre: string;
+      energyTier: EnergyTier;
+      acousticParams: ProtocolRecommendation['params'];
+      citedStudyIds: string[];
+    } | null;
   } | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
@@ -337,6 +359,8 @@ export default function App() {
         window.location.replace(legacyRedirect);
         return;
       }
+
+      captureAttributionFromUrl(window.location.search);
 
       const configPromise = api
         .getConfig()
@@ -401,6 +425,10 @@ export default function App() {
           setScreen('insights');
           return;
         }
+        if (deepView === 'admin') {
+          setScreen('admin');
+          return;
+        }
         if (deepLaunch === 'signature_6x40') {
           const rec = buildInstantQuickTryRecommendation('signature_6x40', null);
           setActiveRec(rec);
@@ -459,9 +487,11 @@ export default function App() {
 
       const stored = getStoredProfileAuth();
       if (!stored?.profileId) {
+        let cookieResolvedId: string | undefined;
         try {
           const cookieSession = await api.getCurrentSession();
           if (cookieSession.authenticated && cookieSession.profile) {
+            cookieResolvedId = cookieSession.profile.id;
             saveStoredProfileAuth(cookieSession.profile.id);
             setProfile(cookieSession.profile);
             setPendingDebrief(cookieSession.pendingDebrief);
@@ -469,6 +499,7 @@ export default function App() {
         } catch {
           // ignore anonymous boot or test mocks without /api/identity/me
         }
+        void api.trackFunnelEvent({ eventType: 'visit', profileId: cookieResolvedId }).catch(() => {});
         await verifyBillingIfReturned();
         applyStudioDeepLinks();
         void configPromise;
@@ -480,8 +511,10 @@ export default function App() {
         setSyncCode(stored.syncCode);
       }
 
+      let resolvedProfileId: string | undefined;
       try {
         const res = await api.getProfile(stored.profileId);
+        resolvedProfileId = res.profile.id;
         if (res.profileToken || res.syncCode) {
           saveStoredProfileAuth(
             res.profile.id,
@@ -498,6 +531,7 @@ export default function App() {
         clearStoredProfileAuth();
         setSyncCode(null);
       } finally {
+        void api.trackFunnelEvent({ eventType: 'visit', profileId: resolvedProfileId }).catch(() => {});
         await verifyBillingIfReturned();
         applyStudioDeepLinks();
         void configPromise;
@@ -882,6 +916,17 @@ export default function App() {
         targetStateLabel:
           activeRec.customGoalLabel || TARGET_LABELS[activeRec.targetState],
         freeQuotaReached: stats.freeQuotaReached,
+        claimSnapshot: {
+          currentState: activeRec.currentState,
+          targetState: activeRec.targetState,
+          environment: activeRec.environment,
+          device: activeRec.device,
+          armId: activeRec.arm.id,
+          musicGenre: activeRec.params.genre,
+          energyTier: activeRec.params.energyTier,
+          acousticParams: activeRec.params,
+          citedStudyIds: activeRec.arm.studyIds,
+        },
       });
       setSessionDisplay('full');
       setPlayerSnapshot(null);
@@ -1265,6 +1310,18 @@ export default function App() {
           </div>
         )}
 
+        {screen !== 'player' && screen !== 'admin' && (
+          <FoundingBetaBanner
+            foundingBeta={runtimeConfig?.foundingBeta}
+            profile={profile}
+            onOpenReserveModal={() => setShowReserveModal(true)}
+            onOpenReferralDrawer={() => {
+              setIdentityStatus(null);
+              setShowIdentityModal(true);
+            }}
+          />
+        )}
+
         {booting ? (
           <div className="py-28 text-center font-mono-tech text-xs uppercase tracking-[0.25em] text-[#8E8E88]">
             Restoring your Neural Sync Pass...
@@ -1456,8 +1513,13 @@ export default function App() {
               profile={profile}
               syncCode={syncCode}
               isPro={profile?.planTier === 'pro'}
+              foundingBetaActive={Boolean(runtimeConfig?.foundingBeta?.active)}
               themeMode={themeMode}
               freeQuotaReached={debriefContext.freeQuotaReached}
+              onProfileClaimed={(claimed) => {
+                setProfile(claimed.profile);
+                setSyncCode(claimed.syncCode);
+              }}
               onUpgradePro={() => setShowProModal(true)}
               onOpenOnboarding={() => {
                 setDebriefContext(null);
@@ -1494,6 +1556,16 @@ export default function App() {
               }}
             />
           </Suspense>
+        ) : screen === 'admin' ? (
+          <Suspense
+            fallback={
+              <div className="py-24 text-center font-mono-tech text-xs uppercase tracking-[0.2em] text-[#8E8E88]">
+                Loading Funnel Admin...
+              </div>
+            }
+          >
+            <AdminFunnelView onBack={() => setScreen('studio_home')} />
+          </Suspense>
         ) : (
           <Suspense
             fallback={
@@ -1507,6 +1579,7 @@ export default function App() {
               profile={profile}
               onOpenOnboarding={() => setScreen('onboarding')}
               onOpenSoundSystems={() => setShowSoundSystemsModal(true)}
+              onOpenAdminDashboard={() => setScreen('admin')}
             />
           </Suspense>
         )}
@@ -1528,6 +1601,7 @@ export default function App() {
               syncCode={syncCode}
               lyriaRealtimeAvailable={runtimeConfig?.lyriaRealtimeAvailable}
               isPro={profile?.planTier === 'pro'}
+              foundingBetaActive={Boolean(runtimeConfig?.foundingBeta?.active)}
               stripeAvailable={runtimeConfig?.stripeBillingAvailable ?? false}
               themeMode={themeMode}
               mood={fieldMood}
@@ -1597,6 +1671,14 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* Founding Beta Price Reservation Modal (No Card Required) */}
+      <FoundingReservationModal
+        open={showReserveModal}
+        onClose={() => setShowReserveModal(false)}
+        profileId={profile?.id}
+        betaEndsAt={runtimeConfig?.foundingBeta?.endsAt}
+      />
 
       {/* Stripe Pro Subscription Upgrade / Billing Portal Modal */}
       {showProModal && (

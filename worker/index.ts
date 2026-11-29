@@ -31,6 +31,8 @@ import {
   TARGET_LABELS,
   type ABValidationStats,
   type AcousticParams,
+  type AdminFunnelDailyRow,
+  type AdminFunnelSummary,
   type AppRuntimeConfig,
   type ArchetypeComboPerformance,
   type ArmPerformance,
@@ -42,12 +44,16 @@ import {
   type DatasetInquiryPayload,
   type DebriefPayload,
   type EnergyTier,
+  type FoundingBetaConfig,
+  type FoundingPriceTier,
+  type FunnelEventType,
   type GenrePerformance,
   type GlobalRetentionFunnel,
   type LiveAdjustment,
   type MusicGenreChoice,
   type OutputDevice,
   type ParsedCheckIn,
+  type ReferralSummary,
   type ResearchInsights,
   type ResolvedGenre,
   type RetentionMetrics,
@@ -412,15 +418,30 @@ function appendTokenHash(existingField: string, newHash: string): string {
   return hashes.slice(-8).join(',');
 }
 
-function isAuthorizedAdmin(request: Request, env: Env): boolean {
-  const expected = env.ADMIN_EXPORT_KEY?.trim();
-  if (!expected) return false;
+function extractAdminCredentials(request: Request): string[] {
   const headerKey = request.headers.get('x-admin-key')?.trim() ?? '';
+  const tokenHeader = request.headers.get('x-admin-token')?.trim() ?? '';
   const authHeader = request.headers.get('authorization')?.trim() ?? '';
   const bearerKey = authHeader.toLowerCase().startsWith('bearer ')
     ? authHeader.slice(7).trim()
     : '';
-  return constantTimeEqual(headerKey, expected) || constantTimeEqual(bearerKey, expected);
+  return [headerKey, tokenHeader, bearerKey].filter(Boolean);
+}
+
+function isAuthorizedAdmin(request: Request, env: Env): boolean {
+  const candidates = [env.ADMIN_EXPORT_KEY?.trim(), env.ADMIN_TOKEN?.trim()].filter(
+    (v): v is string => Boolean(v)
+  );
+  if (candidates.length === 0) return false;
+  const provided = extractAdminCredentials(request);
+  return provided.some((p) => candidates.some((expected) => constantTimeEqual(p, expected)));
+}
+
+function isAuthorizedAdminToken(request: Request, env: Env): boolean {
+  const expected = env.ADMIN_TOKEN?.trim() || env.ADMIN_EXPORT_KEY?.trim() || '';
+  if (!expected) return false;
+  const provided = extractAdminCredentials(request);
+  return provided.some((p) => constantTimeEqual(p, expected));
 }
 
 async function checkDailyRateLimit(
@@ -507,10 +528,541 @@ function mapProfileRow(row: Record<string, unknown>, sessionCount?: number): Use
     neuralMemory: parsePersonalNeuralMemory(row.neural_memory_json, resolvedAgeBand),
     planTier: isProActive ? 'pro' : 'free',
     proUntil,
+    isInternal: Number(row.is_internal ?? 0) === 1,
+    proSource: row.pro_source
+      ? (String(row.pro_source) as UserProfile['proSource'])
+      : null,
+    referralCode: row.referral_code ? String(row.referral_code) : null,
+    referredByProfileId: row.referred_by_profile_id ? String(row.referred_by_profile_id) : null,
+    foundingMemberNumber:
+      row.founding_member_number !== null && row.founding_member_number !== undefined
+        ? Number(row.founding_member_number)
+        : null,
+    referralProMonthsEarned: Number(row.referral_pro_months_earned ?? 0),
     ...(typeof sessionCount === 'number' ? { sessionCount } : {}),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };
+}
+
+const FOUNDING_MEMBER_CAP = 100;
+const REFERRAL_MAX_PRO_MONTHS = 6;
+const FOUNDING_PRICE_TIERS = new Set<FoundingPriceTier>([
+  'founder_4_99_mo',
+  'founder_7_99_mo',
+  'founder_39_yr',
+]);
+
+function resolveFoundingBetaWindow(env: Env): {
+  active: boolean;
+  startsAt: string;
+  endsAt: string;
+  foundingMembersCap: number;
+} {
+  const startsAt = env.FOUNDING_BETA_START?.trim() || '2026-11-29T16:00:00.000Z';
+  const endsAt =
+    env.FOUNDING_BETA_END?.trim() ||
+    new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+  const startMs = Date.parse(startsAt);
+  const endMs = Date.parse(endsAt);
+  const nowMs = Date.now();
+  const active =
+    Number.isFinite(endMs) &&
+    endMs > nowMs &&
+    (!Number.isFinite(startMs) || nowMs >= startMs);
+  return {
+    active,
+    startsAt,
+    endsAt,
+    foundingMembersCap: FOUNDING_MEMBER_CAP,
+  };
+}
+
+async function getFoundingBetaConfig(db: D1Database, env: Env): Promise<FoundingBetaConfig> {
+  const win = resolveFoundingBetaWindow(env);
+  let foundingMembersCount = 0;
+  try {
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM profiles
+         WHERE founding_member_number IS NOT NULL AND COALESCE(is_internal, 0) = 0`
+      )
+      .first<{ cnt?: number }>();
+    foundingMembersCount = Math.min(FOUNDING_MEMBER_CAP, Number(row?.cnt ?? 0));
+  } catch {
+    foundingMembersCount = 0;
+  }
+  return {
+    ...win,
+    foundingMembersCount,
+  };
+}
+
+function sanitizeUtmValue(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = String(raw)
+    .trim()
+    .replace(/[^a-zA-Z0-9_.:-]/g, '')
+    .slice(0, 64);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+function sanitizeReferralCode(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = String(raw)
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 16);
+  return cleaned.length >= 4 ? cleaned : null;
+}
+
+function generateReferralCode(): string {
+  return `NFM${crypto.randomUUID().replace(/-/g, '').slice(0, 7).toUpperCase()}`;
+}
+
+async function extractClientFingerprint(
+  request: Request,
+  explicitDeviceId?: string | null
+): Promise<{ ipHash: string; deviceHash: string }> {
+  const ip =
+    request.headers.get('cf-connecting-ip')?.trim() ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'local';
+  const rawDev =
+    explicitDeviceId?.trim() ||
+    request.headers.get('x-device-id')?.trim() ||
+    `${request.headers.get('user-agent')?.trim() || 'ua'}:${ip}`;
+  const [ipHex, devHex] = await Promise.all([
+    sha256Hex(`nfm-ref-ip:${ip}`),
+    sha256Hex(`nfm-ref-dev:${rawDev}`),
+  ]);
+  return {
+    ipHash: ipHex.slice(0, 24),
+    deviceHash: devHex.slice(0, 24),
+  };
+}
+
+async function isInternalProfile(db: D1Database, profileId?: string | null): Promise<boolean> {
+  if (!profileId || profileId.startsWith('eph')) return false;
+  try {
+    const row = await db
+      .prepare('SELECT COALESCE(is_internal, 0) AS is_int FROM profiles WHERE id = ?')
+      .bind(profileId)
+      .first<{ is_int?: number }>();
+    return Number(row?.is_int ?? 0) === 1;
+  } catch {
+    return false;
+  }
+}
+
+async function ensureReferralCodeForProfile(
+  db: D1Database,
+  row: Record<string, unknown>
+): Promise<string | null> {
+  if (row.referral_code) return String(row.referral_code);
+  const profileId = String(row.id ?? '');
+  if (!profileId) return null;
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const code = generateReferralCode();
+      try {
+        await db
+          .prepare(
+            'UPDATE profiles SET referral_code = ? WHERE id = ? AND referral_code IS NULL'
+          )
+          .bind(code, profileId)
+          .run();
+        const check = await db
+          .prepare('SELECT referral_code FROM profiles WHERE id = ?')
+          .bind(profileId)
+          .first<{ referral_code?: string }>();
+        if (check?.referral_code) return String(check.referral_code);
+      } catch {
+        // Retry on unique collision
+      }
+    }
+  } catch {
+    // Ignore on minimal unit test mock schemas
+  }
+  return null;
+}
+
+async function logFunnelEvent(
+  db: D1Database,
+  opts: {
+    eventType: FunnelEventType;
+    profileId?: string | null;
+    sessionId?: string | null;
+    anonVisitorHash?: string | null;
+    utmSource?: string | null;
+    utmCampaign?: string | null;
+    refCode?: string | null;
+    priceTier?: string | null;
+    meta?: Record<string, unknown>;
+    isInternal?: boolean;
+  }
+): Promise<void> {
+  if (opts.isInternal) return;
+  try {
+    if (opts.profileId && (await isInternalProfile(db, opts.profileId))) {
+      return;
+    }
+    const now = new Date().toISOString();
+    const day = now.slice(0, 10);
+    const utmSource = sanitizeUtmValue(opts.utmSource);
+    const utmCampaign = sanitizeUtmValue(opts.utmCampaign);
+    const refCode = sanitizeReferralCode(opts.refCode);
+    const visitor = sanitizeUtmValue(opts.anonVisitorHash);
+
+    if (opts.eventType === 'visit' && visitor) {
+      const dup = await db
+        .prepare(
+          `SELECT id FROM funnel_events
+           WHERE event_type = 'visit' AND day = ? AND anon_visitor_hash = ?
+             AND COALESCE(utm_source, '') = COALESCE(?, '')
+             AND COALESCE(utm_campaign, '') = COALESCE(?, '')
+             AND COALESCE(ref_code, '') = COALESCE(?, '')
+           LIMIT 1`
+        )
+        .bind(day, visitor, utmSource ?? '', utmCampaign ?? '', refCode ?? '')
+        .first<{ id: string }>();
+      if (dup) return;
+    } else if (
+      (opts.eventType === 'session_start' ||
+        opts.eventType === 'five_min' ||
+        opts.eventType === 'session_complete') &&
+      opts.sessionId
+    ) {
+      const dup = await db
+        .prepare(
+          `SELECT id FROM funnel_events
+           WHERE session_id = ? AND event_type = ? LIMIT 1`
+        )
+        .bind(opts.sessionId, opts.eventType)
+        .first<{ id: string }>();
+      if (dup) return;
+    } else if (
+      (opts.eventType === 'return_d1' ||
+        opts.eventType === 'return_d3' ||
+        opts.eventType === 'return_d7') &&
+      opts.profileId
+    ) {
+      const dup = await db
+        .prepare(
+          `SELECT id FROM funnel_events
+           WHERE profile_id = ? AND event_type = ? LIMIT 1`
+        )
+        .bind(opts.profileId, opts.eventType)
+        .first<{ id: string }>();
+      if (dup) return;
+    }
+
+    await db
+      .prepare(
+        `INSERT INTO funnel_events (
+          id, event_type, day, profile_id, session_id, anon_visitor_hash,
+          utm_source, utm_campaign, ref_code, price_tier, meta_json, is_internal, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
+      )
+      .bind(
+        `fe_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        opts.eventType,
+        day,
+        opts.profileId ?? null,
+        opts.sessionId ?? null,
+        visitor,
+        utmSource,
+        utmCampaign,
+        refCode,
+        opts.priceTier ?? null,
+        JSON.stringify(opts.meta ?? {}),
+        now
+      )
+      .run();
+  } catch {
+    // Non-blocking on minimal unit test mocks
+  }
+}
+
+async function checkAndRecordReturnMilestones(
+  db: D1Database,
+  profileId: string,
+  profileCreatedAt: string,
+  utmSource?: string | null,
+  utmCampaign?: string | null,
+  refCode?: string | null
+): Promise<void> {
+  try {
+    if (await isInternalProfile(db, profileId)) return;
+    const firstRow = await db
+      .prepare('SELECT MIN(created_at) AS first_at FROM sessions WHERE profile_id = ?')
+      .bind(profileId)
+      .first<{ first_at?: string | null }>();
+    const baselineIso = firstRow?.first_at || profileCreatedAt;
+    const baselineMs = Date.parse(baselineIso);
+    if (!Number.isFinite(baselineMs)) return;
+    const hoursSince = (Date.now() - baselineMs) / (60 * 60 * 1000);
+    if (hoursSince >= 12 && hoursSince < 48) {
+      await logFunnelEvent(db, {
+        eventType: 'return_d1',
+        profileId,
+        utmSource,
+        utmCampaign,
+        refCode,
+      });
+    } else if (hoursSince >= 48 && hoursSince < 120) {
+      await logFunnelEvent(db, {
+        eventType: 'return_d3',
+        profileId,
+        utmSource,
+        utmCampaign,
+        refCode,
+      });
+    } else if (hoursSince >= 120 && hoursSince <= 336) {
+      await logFunnelEvent(db, {
+        eventType: 'return_d7',
+        profileId,
+        utmSource,
+        utmCampaign,
+        refCode,
+      });
+    }
+  } catch {
+    // Non-blocking
+  }
+}
+
+async function applyFoundingBetaAndReferralOnNewProfile(
+  db: D1Database,
+  env: Env,
+  request: Request,
+  opts: {
+    profileId: string;
+    refCodeRaw?: string | null;
+    utmSourceRaw?: string | null;
+    utmCampaignRaw?: string | null;
+    deviceIdRaw?: string | null;
+    markInternal?: boolean;
+  }
+): Promise<void> {
+  try {
+    const beta = resolveFoundingBetaWindow(env);
+    const utmSource = sanitizeUtmValue(opts.utmSourceRaw);
+    const utmCampaign = sanitizeUtmValue(opts.utmCampaignRaw);
+    const refCodeInput = sanitizeReferralCode(opts.refCodeRaw);
+    const isInternal = opts.markInternal === true ? 1 : 0;
+    const { ipHash, deviceHash } = await extractClientFingerprint(request, opts.deviceIdRaw);
+    const ownRefCode = generateReferralCode();
+
+    let foundingMemberNum: number | null = null;
+    let planTierUpdate: string | null = null;
+    let proUntilUpdate: string | null = null;
+    let proSourceUpdate: string | null = null;
+
+    if (beta.active && isInternal === 0) {
+      planTierUpdate = 'pro';
+      proUntilUpdate = beta.endsAt;
+      proSourceUpdate = 'founding_beta';
+      const cntRow = await db
+        .prepare(
+          `SELECT COALESCE(MAX(founding_member_number), 0) AS max_num, COUNT(*) AS cnt
+           FROM profiles WHERE founding_member_number IS NOT NULL AND COALESCE(is_internal, 0) = 0`
+        )
+        .first<{ max_num?: number; cnt?: number }>();
+      const existingCount = Number(cntRow?.cnt ?? 0);
+      if (existingCount < FOUNDING_MEMBER_CAP) {
+        foundingMemberNum = Math.min(FOUNDING_MEMBER_CAP, Math.max(existingCount + 1, Number(cntRow?.max_num ?? 0) + 1));
+      }
+    }
+
+    let referredByProfileId: string | null = null;
+    if (refCodeInput && isInternal === 0) {
+      const referrerRow = await db
+        .prepare(
+          `SELECT id, COALESCE(is_internal, 0) AS is_int, signup_ip_hash, signup_device_hash
+           FROM profiles WHERE referral_code = ?`
+        )
+        .bind(refCodeInput)
+        .first<{
+          id?: string;
+          is_int?: number;
+          signup_ip_hash?: string | null;
+          signup_device_hash?: string | null;
+        }>();
+
+      if (referrerRow?.id && referrerRow.id !== opts.profileId && Number(referrerRow.is_int ?? 0) === 0) {
+        const sameDeviceAsReferrer =
+          Boolean(referrerRow.signup_device_hash) && referrerRow.signup_device_hash === deviceHash;
+        const sameIpAndDeviceAsReferrer =
+          Boolean(referrerRow.signup_ip_hash) &&
+          referrerRow.signup_ip_hash === ipHash &&
+          sameDeviceAsReferrer;
+
+        const [devDup, ipCount] = await Promise.all([
+          db
+            .prepare('SELECT id FROM referral_attributions WHERE device_hash = ? LIMIT 1')
+            .bind(deviceHash)
+            .first<{ id: string }>(),
+          db
+            .prepare('SELECT COUNT(*) AS cnt FROM referral_attributions WHERE ip_hash = ?')
+            .bind(ipHash)
+            .first<{ cnt?: number }>(),
+        ]);
+
+        if (!sameDeviceAsReferrer && !sameIpAndDeviceAsReferrer && !devDup && Number(ipCount?.cnt ?? 0) < 3) {
+          referredByProfileId = String(referrerRow.id);
+          await db
+            .prepare(
+              `INSERT OR IGNORE INTO referral_attributions (
+                id, referrer_profile_id, referred_profile_id, ref_code, ip_hash, device_hash, status, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`
+            )
+            .bind(
+              `ra_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+              referredByProfileId,
+              opts.profileId,
+              refCodeInput,
+              ipHash,
+              deviceHash,
+              new Date().toISOString()
+            )
+            .run();
+        }
+      }
+    }
+
+    await db
+      .prepare(
+        `UPDATE profiles
+         SET is_internal = ?,
+             plan_tier = COALESCE(?, plan_tier),
+             pro_until = COALESCE(?, pro_until),
+             pro_source = COALESCE(?, pro_source),
+             referral_code = COALESCE(referral_code, ?),
+             referred_by_profile_id = COALESCE(referred_by_profile_id, ?),
+             founding_member_number = COALESCE(founding_member_number, ?),
+             utm_source = COALESCE(utm_source, ?),
+             utm_campaign = COALESCE(utm_campaign, ?),
+             signup_ip_hash = COALESCE(signup_ip_hash, ?),
+             signup_device_hash = COALESCE(signup_device_hash, ?)
+         WHERE id = ?`
+      )
+      .bind(
+        isInternal,
+        planTierUpdate,
+        proUntilUpdate,
+        proSourceUpdate,
+        ownRefCode,
+        referredByProfileId,
+        foundingMemberNum,
+        utmSource,
+        utmCampaign,
+        ipHash,
+        deviceHash,
+        opts.profileId
+      )
+      .run();
+  } catch {
+    // Graceful on minimal unit test mock schemas lacking 0014 columns
+  }
+}
+
+async function awardReferralIfQualified(
+  db: D1Database,
+  env: Env,
+  opts: {
+    profileId: string;
+    sessionId: string;
+    actualDurationSec: number;
+    completionRatio: number;
+  }
+): Promise<boolean> {
+  try {
+    const isRealCompletion =
+      opts.actualDurationSec >= 300 ||
+      (opts.completionRatio >= 0.8 && opts.actualDurationSec >= 240);
+    if (!isRealCompletion) return false;
+    if (await isInternalProfile(db, opts.profileId)) return false;
+
+    const attr = await db
+      .prepare(
+        `SELECT id, referrer_profile_id, ip_hash, device_hash
+         FROM referral_attributions
+         WHERE referred_profile_id = ? AND status = 'pending'
+         LIMIT 1`
+      )
+      .bind(opts.profileId)
+      .first<{
+        id?: string;
+        referrer_profile_id?: string;
+        ip_hash?: string;
+        device_hash?: string;
+      }>();
+    if (!attr?.id || !attr.referrer_profile_id) return false;
+
+    if (await isInternalProfile(db, attr.referrer_profile_id)) return false;
+
+    const now = new Date().toISOString();
+    const claimed = await db
+      .prepare(
+        `UPDATE referral_attributions
+         SET status = 'rewarded', rewarded_session_id = ?, rewarded_at = ?
+         WHERE id = ? AND status = 'pending'
+         RETURNING id`
+      )
+      .bind(opts.sessionId, now, attr.id)
+      .first<{ id?: string }>();
+    if (!claimed?.id) return false;
+
+    const referrer = await db
+      .prepare(
+        `SELECT id, plan_tier, pro_until, pro_source, referral_pro_months_earned
+         FROM profiles WHERE id = ?`
+      )
+      .bind(attr.referrer_profile_id)
+      .first<{
+        id?: string;
+        plan_tier?: string;
+        pro_until?: string | null;
+        pro_source?: string | null;
+        referral_pro_months_earned?: number;
+      }>();
+    if (!referrer?.id) return false;
+
+    const earned = Number(referrer.referral_pro_months_earned ?? 0);
+    if (earned >= REFERRAL_MAX_PRO_MONTHS) {
+      return true;
+    }
+
+    const beta = resolveFoundingBetaWindow(env);
+    const nowMs = Date.now();
+    const existingUntilMs = referrer.pro_until ? Date.parse(referrer.pro_until) : 0;
+    const betaEndMs = beta.active ? Date.parse(beta.endsAt) : 0;
+    const baseMs = Math.max(
+      nowMs,
+      Number.isFinite(existingUntilMs) ? existingUntilMs : 0,
+      Number.isFinite(betaEndMs) ? betaEndMs : 0
+    );
+    const nextUntil = new Date(baseMs + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    await db
+      .prepare(
+        `UPDATE profiles
+         SET plan_tier = 'pro',
+             pro_until = ?,
+             pro_source = CASE WHEN pro_source = 'stripe' THEN 'stripe' ELSE 'referral' END,
+             referral_pro_months_earned = COALESCE(referral_pro_months_earned, 0) + 1,
+             updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(nextUntil, now, referrer.id)
+      .run();
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function mapSessionRow(row: Record<string, unknown>, includeProfileId = true): SessionRecord {
@@ -1241,7 +1793,7 @@ export default {
         const dailyCapMax = Math.max(0, Number(env.MUSIC_GEN_DAILY_CAP ?? '3'));
         const today = new Date().toISOString().slice(0, 10);
 
-        const [usageRow, popularRes] = await Promise.all([
+        const [usageRow, popularRes, foundingBeta] = await Promise.all([
           env.DB.prepare('SELECT music_gen_calls FROM api_usage_daily WHERE day = ?')
             .bind(today)
             .first<{ music_gen_calls?: number }>(),
@@ -1252,6 +1804,7 @@ export default {
              ORDER BY total_plays DESC, MAX(created_at) DESC
              LIMIT 10`
           ).all<Record<string, unknown>>(),
+          getFoundingBetaConfig(env.DB, env),
         ]);
 
         const usedToday = Number(usageRow?.music_gen_calls ?? 0);
@@ -1271,6 +1824,7 @@ export default {
             energyTier: String(r.energy_tier) as EnergyTier,
             playCount: Number(r.total_plays ?? 0),
           })),
+          foundingBeta,
         };
         return json({ config }, 200, request);
       }
@@ -2112,7 +2666,13 @@ export default {
         if (!allowed) {
           return json({ error: 'Daily profile rate limit reached. Please try again tomorrow.' }, 429, request);
         }
-        const body = (await request.json()) as Partial<UserProfile>;
+        const body = (await request.json()) as Partial<UserProfile> & {
+          refCode?: string;
+          utmSource?: string;
+          utmCampaign?: string;
+          deviceId?: string;
+          isInternal?: boolean;
+        };
         const rawAge = Number(body.age ?? 32);
         if (!Number.isFinite(rawAge) || rawAge < 18 || rawAge > 95) {
           return json({ error: 'nootropic.fm is restricted to listeners aged 18+.' }, 400, request);
@@ -2122,6 +2682,7 @@ export default {
         let id = isUpdating
           ? String(body.id)
           : `anon_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+        let isNewProfileRecord = true;
         let profileToken: string | undefined;
         let tokenHash = '';
         let syncCode: string | undefined;
@@ -2139,11 +2700,13 @@ export default {
             if (!provided || !tokenHashMatches(providedHash, existing.token_hash)) {
               // Do not overwrite another user's profile; allocate a clean profile instead
               id = `anon_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+              isNewProfileRecord = true;
               profileToken = generateProfileToken();
               tokenHash = await sha256Hex(profileToken);
               syncCode = generateSyncCode();
               syncCodeHash = await sha256Hex(syncCode);
             } else {
+              isNewProfileRecord = false;
               tokenHash = existing.token_hash;
               if (existing.sync_code_hash) {
                 syncCodeHash = existing.sync_code_hash;
@@ -2153,12 +2716,14 @@ export default {
               }
             }
           } else {
+            isNewProfileRecord = !existing;
             profileToken = generateProfileToken();
             tokenHash = await sha256Hex(profileToken);
             syncCode = generateSyncCode();
             syncCodeHash = await sha256Hex(syncCode);
           }
         } else {
+          isNewProfileRecord = true;
           profileToken = generateProfileToken();
           tokenHash = await sha256Hex(profileToken);
           syncCode = generateSyncCode();
@@ -2228,6 +2793,17 @@ export default {
             profile.updatedAt
           )
           .run();
+
+        if (isNewProfileRecord) {
+          await applyFoundingBetaAndReferralOnNewProfile(env.DB, env, request, {
+            profileId: profile.id,
+            refCodeRaw: body.refCode,
+            utmSourceRaw: body.utmSource,
+            utmCampaignRaw: body.utmCampaign,
+            deviceIdRaw: body.deviceId,
+            markInternal: body.isInternal === true && isAuthorizedAdmin(request, env),
+          });
+        }
 
         const savedRow = await env.DB.prepare('SELECT * FROM profiles WHERE id = ?')
           .bind(profile.id)
@@ -2341,7 +2917,7 @@ export default {
           return json({ authenticated: false, profile: null, pendingDebrief: null }, 200, request);
         }
         const id = String(matchedRow.id);
-        const [pendingRow, countRow, favoriteGenres] = await Promise.all([
+        const [pendingRow, countRow, favoriteGenres, ensuredRefCode] = await Promise.all([
           env.DB.prepare(
             `SELECT * FROM sessions
              WHERE profile_id = ? AND status = 'pending_debrief' AND actual_duration_sec >= 60
@@ -2353,17 +2929,219 @@ export default {
             .bind(id)
             .first<{ cnt: number }>(),
           fetchTopPersonalGenres(env.DB, id),
+          ensureReferralCodeForProfile(env.DB, matchedRow),
         ]);
+        const hydratedRow = ensuredRefCode
+          ? { ...matchedRow, referral_code: ensuredRefCode }
+          : matchedRow;
+        ctx.waitUntil(
+          checkAndRecordReturnMilestones(
+            env.DB,
+            id,
+            String(matchedRow.created_at ?? ''),
+            matchedRow.utm_source ? String(matchedRow.utm_source) : null,
+            matchedRow.utm_campaign ? String(matchedRow.utm_campaign) : null,
+            matchedRow.referral_code ? String(matchedRow.referral_code) : null
+          )
+        );
         return json(
           {
             authenticated: true,
-            profile: { ...mapProfileRow(matchedRow, Number(countRow?.cnt ?? 0)), favoriteGenres },
+            profile: { ...mapProfileRow(hydratedRow, Number(countRow?.cnt ?? 0)), favoriteGenres },
             pendingDebrief: pendingRow ? mapSessionRow(pendingRow) : null,
           },
           200,
           request,
           { 'set-cookie': buildAuthSetCookieHeader(request, tok) }
         );
+      }
+
+      // POST /api/funnel/track — First-party privacy-safe D1 funnel telemetry (zero third-party trackers)
+      if (url.pathname === '/api/funnel/track' && request.method === 'POST') {
+        const allowed = await checkDailyRateLimit(env.DB, request, 'funnel_track', 200);
+        if (!allowed) return json({ ok: false }, 429, request);
+        const body = (await request.json().catch(() => ({}))) as {
+          eventType?: FunnelEventType;
+          profileId?: string;
+          sessionId?: string;
+          anonVisitorHash?: string;
+          utmSource?: string;
+          utmCampaign?: string;
+          refCode?: string;
+          priceTier?: string;
+          meta?: Record<string, unknown>;
+        };
+        const allowedEvents = new Set<FunnelEventType>([
+          'visit',
+          'session_start',
+          'five_min',
+          'session_complete',
+        ]);
+        if (!body.eventType || !allowedEvents.has(body.eventType)) {
+          return json({ error: 'Unsupported funnel event' }, 400, request);
+        }
+        await logFunnelEvent(env.DB, {
+          eventType: body.eventType,
+          profileId: body.profileId ?? null,
+          sessionId: body.sessionId ?? null,
+          anonVisitorHash: body.anonVisitorHash ?? null,
+          utmSource: body.utmSource ?? null,
+          utmCampaign: body.utmCampaign ?? null,
+          refCode: body.refCode ?? null,
+          priceTier: body.priceTier ?? null,
+          meta: body.meta ?? {},
+        });
+        return json({ ok: true }, 200, request);
+      }
+
+      // POST /api/beta/reserve-price — Cardless Founding Beta post-beta price reservation (GDPR opt-in)
+      if (url.pathname === '/api/beta/reserve-price' && request.method === 'POST') {
+        const allowed = await checkDailyRateLimit(env.DB, request, 'beta_reserve', 20);
+        if (!allowed) {
+          return json({ error: 'Daily reservation rate limit reached. Please try again tomorrow.' }, 429, request);
+        }
+        const body = (await request.json().catch(() => ({}))) as {
+          email?: string;
+          priceTier?: FoundingPriceTier;
+          profileId?: string;
+          utmSource?: string;
+          utmCampaign?: string;
+          refCode?: string;
+          consentAccepted?: boolean;
+        };
+        const email = String(body.email ?? '').trim().toLowerCase().slice(0, 140);
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return json({ error: 'Please enter a valid email address.' }, 400, request);
+        }
+        if (!body.priceTier || !FOUNDING_PRICE_TIERS.has(body.priceTier)) {
+          return json({ error: 'Please select one of the three founding price tiers.' }, 400, request);
+        }
+        if (body.consentAccepted !== true) {
+          return json({ error: 'Explicit GDPR email consent is required to save your reservation.' }, 400, request);
+        }
+        const now = new Date().toISOString();
+        const day = now.slice(0, 10);
+        const utmSource = sanitizeUtmValue(body.utmSource);
+        const utmCampaign = sanitizeUtmValue(body.utmCampaign);
+        const refCode = sanitizeReferralCode(body.refCode);
+        const profileId = body.profileId && !body.profileId.startsWith('eph') ? body.profileId.slice(0, 64) : null;
+
+        await env.DB.prepare(
+          `INSERT INTO founding_reservations (
+             id, email, profile_id, price_tier, utm_source, utm_campaign, ref_code, consent_accepted, day, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+           ON CONFLICT(email) DO UPDATE SET
+             profile_id = COALESCE(excluded.profile_id, founding_reservations.profile_id),
+             price_tier = excluded.price_tier,
+             utm_source = COALESCE(excluded.utm_source, founding_reservations.utm_source),
+             utm_campaign = COALESCE(excluded.utm_campaign, founding_reservations.utm_campaign),
+             ref_code = COALESCE(excluded.ref_code, founding_reservations.ref_code),
+             updated_at = excluded.updated_at`
+        )
+          .bind(
+            `fr_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+            email,
+            profileId,
+            body.priceTier,
+            utmSource,
+            utmCampaign,
+            refCode,
+            day,
+            now,
+            now
+          )
+          .run();
+
+        const emailHash = (await sha256Hex(`nfm-res:${email}`)).slice(0, 20);
+        await logFunnelEvent(env.DB, {
+          eventType: 'price_reserved',
+          profileId,
+          anonVisitorHash: emailHash,
+          utmSource,
+          utmCampaign,
+          refCode,
+          priceTier: body.priceTier,
+        });
+
+        return json({ ok: true, priceTier: body.priceTier, reservedAt: now }, 200, request);
+      }
+
+      // GET /api/referrals/me — Authenticated Referral & Affiliate Commission Ledger Summary
+      if (url.pathname === '/api/referrals/me' && request.method === 'GET') {
+        const tok = extractProfileTokenFromRequest(request);
+        if (!tok) {
+          return json({ error: 'Authentication required' }, 401, request);
+        }
+        const providedHash = await sha256Hex(tok);
+        const candidates = await env.DB.prepare(
+          'SELECT * FROM profiles WHERE token_hash = ? OR instr(token_hash, ?) > 0 LIMIT 5'
+        )
+          .bind(providedHash, providedHash)
+          .all<Record<string, unknown>>();
+        const matchedRow = (candidates.results ?? []).find((r) =>
+          tokenHashMatches(providedHash, String(r.token_hash ?? ''))
+        );
+        if (!matchedRow) {
+          return json({ error: 'Authentication required' }, 401, request);
+        }
+        const profileId = String(matchedRow.id);
+        const refCode =
+          (await ensureReferralCodeForProfile(env.DB, matchedRow)) || generateReferralCode();
+
+        const [attrRes, commRes] = await Promise.all([
+          env.DB.prepare(
+            `SELECT status, COUNT(*) AS cnt FROM referral_attributions WHERE referrer_profile_id = ? GROUP BY status`
+          )
+            .bind(profileId)
+            .all<{ status?: string; cnt?: number }>(),
+          env.DB.prepare(
+            `SELECT id, referred_profile_id, gross_amount_cents, commission_cents, currency, status, created_at
+             FROM referral_commissions WHERE referrer_profile_id = ? ORDER BY created_at DESC LIMIT 50`
+          )
+            .bind(profileId)
+            .all<Record<string, unknown>>(),
+        ]);
+
+        let pendingCount = 0;
+        let qualifiedCount = 0;
+        for (const r of attrRes.results ?? []) {
+          if (r.status === 'pending') pendingCount += Number(r.cnt ?? 0);
+          if (r.status === 'rewarded') qualifiedCount += Number(r.cnt ?? 0);
+        }
+        const commissionHistory = (commRes.results ?? []).map((r) => ({
+          id: String(r.id),
+          referredProfileId: String(r.referred_profile_id),
+          grossAmountCents: Number(r.gross_amount_cents ?? 0),
+          commissionCents: Number(r.commission_cents ?? 0),
+          currency: String(r.currency ?? 'usd'),
+          status: String(r.status ?? 'accrued_manual'),
+          createdAt: String(r.created_at ?? ''),
+        }));
+        const commissionBalanceCents = commissionHistory.reduce(
+          (acc, c) => acc + c.commissionCents,
+          0
+        );
+        const commissionPendingCents = commissionHistory
+          .filter((c) => c.status === 'accrued_manual')
+          .reduce((acc, c) => acc + c.commissionCents, 0);
+
+        const summary: ReferralSummary = {
+          referralCode: refCode,
+          shareUrl: `https://app.nootropic.fm/?ref=${refCode}`,
+          foundingMemberNumber:
+            matchedRow.founding_member_number !== null && matchedRow.founding_member_number !== undefined
+              ? Number(matchedRow.founding_member_number)
+              : null,
+          foundingMembersCap: FOUNDING_MEMBER_CAP,
+          pendingCount,
+          qualifiedCount,
+          proMonthsEarned: Number(matchedRow.referral_pro_months_earned ?? 0),
+          maxProMonths: REFERRAL_MAX_PRO_MONTHS,
+          commissionBalanceCents,
+          commissionPendingCents,
+          commissionHistory,
+        };
+        return json({ summary }, 200, request);
       }
 
       // POST /api/identity/signout — Clears shared .nootropic.fm cookie & any host-only auth cookie
@@ -2412,7 +3190,7 @@ export default {
             .run();
         }
 
-        const [pendingRow, countRow, favoriteGenres] = await Promise.all([
+        const [pendingRow, countRow, favoriteGenres, ensuredRefCode] = await Promise.all([
           env.DB.prepare(
             `SELECT * FROM sessions
              WHERE profile_id = ? AND status = 'pending_debrief' AND actual_duration_sec >= 60
@@ -2424,7 +3202,22 @@ export default {
             .bind(id)
             .first<{ cnt: number }>(),
           fetchTopPersonalGenres(env.DB, id),
+          ensureReferralCodeForProfile(env.DB, auth.row),
         ]);
+
+        const hydratedRow = ensuredRefCode
+          ? { ...auth.row, referral_code: ensuredRefCode }
+          : auth.row;
+        ctx.waitUntil(
+          checkAndRecordReturnMilestones(
+            env.DB,
+            id,
+            String(auth.row.created_at ?? ''),
+            auth.row.utm_source ? String(auth.row.utm_source) : null,
+            auth.row.utm_campaign ? String(auth.row.utm_campaign) : null,
+            ensuredRefCode
+          )
+        );
 
         const headerOnlyTok = request.headers.get('x-profile-token')?.trim() ?? '';
         const hasAuthCookie = (request.headers.get('cookie') ?? '').includes(`${AUTH_COOKIE_NAME}=`);
@@ -2433,7 +3226,7 @@ export default {
 
         return json(
           {
-            profile: { ...mapProfileRow(auth.row, Number(countRow?.cnt ?? 0)), favoriteGenres },
+            profile: { ...mapProfileRow(hydratedRow, Number(countRow?.cnt ?? 0)), favoriteGenres },
             pendingDebrief: pendingRow ? mapSessionRow(pendingRow) : null,
             ...(auth.issuedLegacyToken ? { profileToken: auth.issuedLegacyToken } : {}),
             ...(issuedSyncCode ? { syncCode: issuedSyncCode } : {}),
@@ -2574,6 +3367,10 @@ export default {
           requestedGenre?: MusicGenreChoice;
           customGenreInput?: string;
           blindControlOptIn?: boolean;
+          utmSource?: string;
+          utmCampaign?: string;
+          refCode?: string;
+          deviceId?: string;
         };
 
         let profile: UserProfile;
@@ -2692,7 +3489,8 @@ export default {
 
         // Sweep stale (>2h) silent-abandoned sessions (<25% completion without debrief/pagehide)
         // so survivorship bias cannot inflate protocols that users silently closed on mobile.
-        if (!isEphemeral && profile.researchConsent) {
+        const profileIsInternal = !isEphemeral && Boolean(profile.isInternal);
+        if (!isEphemeral && profile.researchConsent && !profileIsInternal) {
           const twoHoursAgoIso = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
           const staleRows = await env.DB.prepare(
             `SELECT id, cohort_key, current_state, target_state, environment, arm_id, music_genre,
@@ -2919,7 +3717,7 @@ export default {
 
         // Credit one-time D1/D7 Return Retention bonus to the prior session that brought this user back!
         let returnBonusAwarded = false;
-        if (!isEphemeral && profile.researchConsent) {
+        if (!isEphemeral && profile.researchConsent && !profileIsInternal) {
           const prior = await env.DB.prepare(
             `SELECT id, cohort_key, arm_id, music_genre, is_control_trial, completion_ratio, created_at
              FROM sessions
@@ -3090,7 +3888,54 @@ export default {
               now
             )
             .run();
+
+          const { deviceHash } = await extractClientFingerprint(request, body.deviceId);
+          await env.DB.prepare(
+            `UPDATE sessions
+             SET utm_source = COALESCE(?, utm_source),
+                 utm_campaign = COALESCE(?, utm_campaign),
+                 ref_code = COALESCE(?, ref_code),
+                 client_device_hash = COALESCE(?, client_device_hash)
+             WHERE id = ?`
+          )
+            .bind(
+              sanitizeUtmValue(body.utmSource),
+              sanitizeUtmValue(body.utmCampaign),
+              sanitizeReferralCode(body.refCode),
+              deviceHash,
+              sessionId
+            )
+            .run()
+            .catch(() => {});
+
+          ctx.waitUntil(
+            checkAndRecordReturnMilestones(
+              env.DB,
+              profile.id,
+              profile.createdAt,
+              body.utmSource ?? null,
+              body.utmCampaign ?? null,
+              body.refCode ?? null
+            )
+          );
         }
+
+        ctx.waitUntil(
+          logFunnelEvent(env.DB, {
+            eventType: 'session_start',
+            profileId: isEphemeral ? null : profile.id,
+            sessionId,
+            utmSource: body.utmSource ?? null,
+            utmCampaign: body.utmCampaign ?? null,
+            refCode: body.refCode ?? null,
+            isInternal: profileIsInternal,
+            meta: {
+              targetState: recommendation.targetState,
+              plannedDurationMin: recommendation.plannedDurationMin,
+              ephemeral: isEphemeral,
+            },
+          })
+        );
 
         return json({ recommendation }, 200, request);
       }
@@ -3441,7 +4286,7 @@ export default {
           .run();
 
         // Instant Genre Swap (<60s) gives mild negative implicit feedback strictly to the INITIAL genre
-        if (isInstantSwap) {
+        if (isInstantSwap && !(await isInternalProfile(env.DB, String(row.profile_id)))) {
           const initialGenre = String(row.initial_music_genre);
           const cohortKey = String(row.cohort_key);
           const profileId = String(row.profile_id);
@@ -3484,9 +4329,18 @@ export default {
           return json({ ok: true, completionRatio: 0 }, 200, request);
         }
 
-        const row = await env.DB.prepare('SELECT planned_duration_min, status FROM sessions WHERE id = ?')
+        const row = await env.DB.prepare(
+          'SELECT profile_id, planned_duration_min, status, utm_source, utm_campaign, ref_code FROM sessions WHERE id = ?'
+        )
           .bind(body.sessionId)
-          .first<{ planned_duration_min: number; status: string }>();
+          .first<{
+            profile_id?: string;
+            planned_duration_min: number;
+            status: string;
+            utm_source?: string | null;
+            utm_campaign?: string | null;
+            ref_code?: string | null;
+          }>();
         if (!row) return json({ error: 'Session not found' }, 404, request);
 
         const actualSec = Math.max(0, Math.round(body.actualDurationSec));
@@ -3513,6 +4367,19 @@ export default {
             body.sessionId
           )
           .run();
+
+        if (actualSec >= 300) {
+          ctx.waitUntil(
+            logFunnelEvent(env.DB, {
+              eventType: 'five_min',
+              profileId: row.profile_id ? String(row.profile_id) : null,
+              sessionId: body.sessionId,
+              utmSource: row.utm_source ? String(row.utm_source) : null,
+              utmCampaign: row.utm_campaign ? String(row.utm_campaign) : null,
+              refCode: row.ref_code ? String(row.ref_code) : null,
+            })
+          );
+        }
 
         return json({ ok: true, completionRatio }, 200, request);
       }
@@ -3555,10 +4422,16 @@ export default {
         const plannedSec = Math.max(60, session.plannedDurationMin * 60);
         const completionRatio = Number(Math.min(1, Math.max(0, actualSec / plannedSec)).toFixed(3));
         const now = new Date().toISOString();
-        const nextStatus =
-          session.status === 'active' && actualSec >= 60 ? 'pending_debrief' : session.status;
-
         const event = body.event ?? 'visibility';
+        const isPlaybackComplete =
+          (event === 'milestone_90' || completionRatio >= 0.9) &&
+          (actualSec >= 240 || (plannedSec <= 300 && completionRatio >= 0.9));
+        const nextStatus = isPlaybackComplete
+          ? 'completed'
+          : session.status === 'active' && actualSec >= 60
+            ? 'pending_debrief'
+            : session.status;
+
         const computedMilestone =
           event === 'milestone_90' || completionRatio >= 0.9
             ? 90
@@ -3571,10 +4444,13 @@ export default {
                   : 0;
         const maxMilestonePct = Math.max(Number(row.max_milestone_pct ?? 0), computedMilestone);
 
+        const rowProfileId = String(row.profile_id ?? '');
+        const profileIsInternal = await isInternalProfile(env.DB, rowProfileId);
         const shouldEvaluateImplicit =
-          (event === 'pagehide' && body.audioStarted !== false && actualSec >= 5) ||
-          ((event === 'milestone' || event === 'milestone_75' || event === 'milestone_90') &&
-            completionRatio >= 0.75);
+          !profileIsInternal &&
+          ((event === 'pagehide' && body.audioStarted !== false && actualSec >= 5) ||
+            ((event === 'milestone' || event === 'milestone_75' || event === 'milestone_90') &&
+              completionRatio >= 0.75));
 
         let implicitReward = row.implicit_reward_score !== null && row.implicit_reward_score !== undefined
           ? Number(row.implicit_reward_score)
@@ -3621,7 +4497,7 @@ export default {
             }),
           ];
 
-          if (!session.isControlTrial) {
+          if (!profileIsInternal && !session.isControlTrial) {
             const marginalScopes = extractMarginalScopesFromSession(session);
             updates.push(
               updateBanditScope(env.DB, {
@@ -3686,6 +4562,9 @@ export default {
                max_milestone_pct = MAX(COALESCE(max_milestone_pct, 0), ?),
                live_adjustments_json = ?,
                status = ?,
+               is_completed = CASE WHEN ? = 1 THEN 1 ELSE COALESCE(is_completed, 0) END,
+               completed_at_playback = CASE WHEN ? = 1 THEN COALESCE(completed_at_playback, ?) ELSE completed_at_playback END,
+               completed_at = CASE WHEN ? = 1 THEN COALESCE(completed_at, ?) ELSE completed_at END,
                implicit_reward_score = ?,
                implicit_applied_weight = ?,
                retention_outcome = ?,
@@ -3698,6 +4577,11 @@ export default {
             maxMilestonePct,
             JSON.stringify(body.liveAdjustments ?? session.liveAdjustments),
             nextStatus,
+            isPlaybackComplete ? 1 : 0,
+            isPlaybackComplete ? 1 : 0,
+            now,
+            isPlaybackComplete ? 1 : 0,
+            now,
             implicitReward,
             implicitWeight,
             retentionOutcome,
@@ -3706,7 +4590,137 @@ export default {
           )
           .run();
 
-        return json({ ok: true, retentionOutcome, completionRatio, maxMilestonePct }, 200, request);
+        if (actualSec >= 300) {
+          ctx.waitUntil(
+            logFunnelEvent(env.DB, {
+              eventType: 'five_min',
+              profileId: rowProfileId || null,
+              sessionId: body.sessionId,
+              utmSource: row.utm_source ? String(row.utm_source) : null,
+              utmCampaign: row.utm_campaign ? String(row.utm_campaign) : null,
+              refCode: row.ref_code ? String(row.ref_code) : null,
+              isInternal: profileIsInternal,
+            })
+          );
+        }
+
+        if (isPlaybackComplete) {
+          ctx.waitUntil(
+            Promise.all([
+              logFunnelEvent(env.DB, {
+                eventType: 'session_complete',
+                profileId: rowProfileId || null,
+                sessionId: body.sessionId,
+                utmSource: row.utm_source ? String(row.utm_source) : null,
+                utmCampaign: row.utm_campaign ? String(row.utm_campaign) : null,
+                refCode: row.ref_code ? String(row.ref_code) : null,
+                isInternal: profileIsInternal,
+                meta: { reason: 'milestone_90', actualSec, completionRatio },
+              }),
+              rowProfileId
+                ? awardReferralIfQualified(env.DB, env, {
+                    profileId: rowProfileId,
+                    sessionId: body.sessionId,
+                    actualDurationSec: actualSec,
+                    completionRatio,
+                  })
+                : Promise.resolve(false),
+            ])
+          );
+        }
+
+        return json({ ok: true, retentionOutcome, completionRatio, maxMilestonePct, isCompleted: isPlaybackComplete }, 200, request);
+      }
+
+      // POST /api/session/complete — Records genuine playback completion (including pre-debrief timer completion) & triggers referral reward
+      if (url.pathname === '/api/session/complete' && request.method === 'POST') {
+        const allowed = await checkDailyRateLimit(env.DB, request, 'session_complete', 120);
+        if (!allowed) return json({ error: 'Rate limit reached.' }, 429, request);
+
+        const body = (await request.json().catch(() => ({}))) as {
+          sessionId?: string;
+          actualDurationSec?: number;
+          completedReason?: 'timer_end' | 'manual_finish' | 'milestone_90';
+          utmSource?: string;
+          utmCampaign?: string;
+          refCode?: string;
+        };
+
+        const rawSec = Math.max(0, Math.round(Number(body.actualDurationSec ?? 0)));
+        if (!body.sessionId || body.sessionId.startsWith('eph_')) {
+          if (rawSec >= 60) {
+            await logFunnelEvent(env.DB, {
+              eventType: 'session_complete',
+              sessionId: body.sessionId ?? null,
+              utmSource: body.utmSource ?? null,
+              utmCampaign: body.utmCampaign ?? null,
+              refCode: body.refCode ?? null,
+              meta: { ephemeral: true, actualSec: rawSec, reason: body.completedReason ?? 'timer_end' },
+            });
+          }
+          return json({ ok: true, ephemeral: true, completed: rawSec >= 60 }, 200, request);
+        }
+
+        const row = await env.DB.prepare('SELECT * FROM sessions WHERE id = ?')
+          .bind(body.sessionId)
+          .first<Record<string, unknown>>();
+        if (!row) return json({ error: 'Session not found' }, 404, request);
+
+        const session = mapSessionRow(row);
+        const actualSec = Math.max(session.actualDurationSec, rawSec);
+        const plannedSec = Math.max(60, session.plannedDurationMin * 60);
+        const completionRatio = Number(Math.min(1, Math.max(0, actualSec / plannedSec)).toFixed(3));
+        const qualifiesCompletion =
+          body.completedReason === 'timer_end'
+            ? actualSec >= 60
+            : (completionRatio >= 0.75 && actualSec >= 180) || actualSec >= 300;
+
+        if (!qualifiesCompletion) {
+          return json({ ok: true, completed: false, completionRatio }, 200, request);
+        }
+
+        const now = new Date().toISOString();
+        const milestone =
+          completionRatio >= 0.9 ? 90 : completionRatio >= 0.75 ? 75 : completionRatio >= 0.5 ? 50 : 25;
+        await env.DB.prepare(
+          `UPDATE sessions
+           SET actual_duration_sec = MAX(actual_duration_sec, ?),
+               completion_ratio = MAX(completion_ratio, ?),
+               max_milestone_pct = MAX(COALESCE(max_milestone_pct, 0), ?),
+               status = CASE WHEN status IN ('active', 'pending_debrief') THEN 'completed' ELSE status END,
+               is_completed = 1,
+               completed_at_playback = COALESCE(completed_at_playback, ?),
+               completed_at = COALESCE(completed_at, ?),
+               last_beacon_at = ?
+           WHERE id = ?`
+        )
+          .bind(actualSec, completionRatio, milestone, now, now, now, body.sessionId)
+          .run();
+
+        const profileId = String(row.profile_id ?? '');
+        const profileIsInternal = await isInternalProfile(env.DB, profileId);
+        const [_, referralAwarded] = await Promise.all([
+          logFunnelEvent(env.DB, {
+            eventType: 'session_complete',
+            profileId: profileId || null,
+            sessionId: body.sessionId,
+            utmSource: (row.utm_source ? String(row.utm_source) : body.utmSource) ?? null,
+            utmCampaign: (row.utm_campaign ? String(row.utm_campaign) : body.utmCampaign) ?? null,
+            refCode: (row.ref_code ? String(row.ref_code) : body.refCode) ?? null,
+            isInternal: profileIsInternal,
+            meta: { reason: body.completedReason ?? 'timer_end', actualSec, completionRatio },
+          }),
+          profileId && !profileIsInternal
+            ? awardReferralIfQualified(env.DB, env, {
+                profileId,
+                sessionId: body.sessionId,
+                actualDurationSec: actualSec,
+                completionRatio,
+              })
+            : Promise.resolve(false),
+        ]);
+
+        return json({ ok: true, completed: true, completionRatio, referralAwarded }, 200, request);
       }
 
       // POST /api/session/claim-profile — Promotes an active 1-Click Quick-Try session into an anonymous persisted profile + session
@@ -3731,6 +4745,11 @@ export default {
           energyTier?: EnergyTier;
           acousticParams?: AcousticParams;
           citedStudyIds?: string[];
+          refCode?: string;
+          utmSource?: string;
+          utmCampaign?: string;
+          deviceId?: string;
+          isCompleted?: boolean;
         };
 
         const rawAge = Number(body.age ?? 0);
@@ -3805,6 +4824,14 @@ export default {
           )
           .run();
 
+        await applyFoundingBetaAndReferralOnNewProfile(env.DB, env, request, {
+          profileId: profile.id,
+          refCodeRaw: body.refCode,
+          utmSourceRaw: body.utmSource,
+          utmCampaignRaw: body.utmCampaign,
+          deviceIdRaw: body.deviceId,
+        });
+
         const sessionId = `ses_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
         const envMode: SessionEnvironment = body.environment ?? 'office';
         const targetState: TargetState = body.targetState ?? 'deep_flow';
@@ -3822,6 +4849,15 @@ export default {
           currentState
         );
         const musicGenre = (body.musicGenre || 'lofi_keys').slice(0, 48);
+        const claimedCompleted =
+          Boolean(body.isCompleted) ||
+          (compRatio >= 0.75 && actualSec >= 180) ||
+          actualSec >= 300;
+        const initialStatus = claimedCompleted
+          ? 'completed'
+          : actualSec >= 60
+            ? 'pending_debrief'
+            : 'active';
 
         await env.DB.prepare(
           `INSERT INTO sessions (
@@ -3832,7 +4868,7 @@ export default {
             custom_genre_slug, audio_source, study_spec_id,
             acoustic_params_json, cited_study_ids_json, live_adjustments_json,
             time_of_day_bucket, status, created_at
-          ) VALUES (?, ?, ?, ?, ?, 2, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, NULL, 'studio_library', ?, ?, ?, '[]', ?, 'active', ?)`
+          ) VALUES (?, ?, ?, ?, ?, 2, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, NULL, 'studio_library', ?, ?, ?, '[]', ?, ?, ?)`
         )
           .bind(
             sessionId,
@@ -3856,12 +4892,82 @@ export default {
             JSON.stringify(body.acousticParams ?? {}),
             JSON.stringify(body.citedStudyIds ?? []),
             getTimeOfDayBucket(),
+            initialStatus,
             now
           )
           .run();
 
+        const { deviceHash } = await extractClientFingerprint(request, body.deviceId);
+        await env.DB.prepare(
+          `UPDATE sessions
+           SET is_completed = ?,
+               completed_at_playback = ?,
+               completed_at = ?,
+               utm_source = ?,
+               utm_campaign = ?,
+               ref_code = ?,
+               client_device_hash = ?
+           WHERE id = ?`
+        )
+          .bind(
+            claimedCompleted ? 1 : 0,
+            claimedCompleted ? now : null,
+            claimedCompleted ? now : null,
+            sanitizeUtmValue(body.utmSource),
+            sanitizeUtmValue(body.utmCampaign),
+            sanitizeReferralCode(body.refCode),
+            deviceHash,
+            sessionId
+          )
+          .run()
+          .catch(() => {});
+
+        await logFunnelEvent(env.DB, {
+          eventType: 'session_start',
+          profileId: profile.id,
+          sessionId,
+          utmSource: body.utmSource ?? null,
+          utmCampaign: body.utmCampaign ?? null,
+          refCode: body.refCode ?? null,
+        });
+        if (actualSec >= 300) {
+          await logFunnelEvent(env.DB, {
+            eventType: 'five_min',
+            profileId: profile.id,
+            sessionId,
+            utmSource: body.utmSource ?? null,
+            utmCampaign: body.utmCampaign ?? null,
+            refCode: body.refCode ?? null,
+          });
+        }
+        if (claimedCompleted) {
+          await logFunnelEvent(env.DB, {
+            eventType: 'session_complete',
+            profileId: profile.id,
+            sessionId,
+            utmSource: body.utmSource ?? null,
+            utmCampaign: body.utmCampaign ?? null,
+            refCode: body.refCode ?? null,
+          });
+          await awardReferralIfQualified(env.DB, env, {
+            profileId: profile.id,
+            sessionId,
+            actualDurationSec: actualSec,
+            completionRatio: compRatio,
+          });
+        }
+
+        const savedProfileRow = await env.DB.prepare('SELECT * FROM profiles WHERE id = ?')
+          .bind(profile.id)
+          .first<Record<string, unknown>>();
+
         return json(
-          { profile, profileToken, syncCode, sessionId },
+          {
+            profile: savedProfileRow ? mapProfileRow(savedProfileRow, 1) : profile,
+            profileToken,
+            syncCode,
+            sessionId,
+          },
           200,
           request,
           { 'set-cookie': buildAuthSetCookieHeader(request, profileToken) }
@@ -4157,7 +5263,11 @@ export default {
         if (!row) return json({ error: 'Session not found' }, 404, request);
 
         const session = mapSessionRow(row);
-        if (session.status === 'completed') {
+        const alreadyRated =
+          row.worked_rating !== null &&
+          row.worked_rating !== undefined &&
+          String(row.worked_rating).trim() !== '';
+        if (alreadyRated) {
           return json({ error: 'This session has already been rated.' }, 409, request);
         }
 
@@ -4222,6 +5332,8 @@ export default {
             music_genre = ?,
             live_adjustments_json = ?,
             status = 'completed',
+            is_completed = 1,
+            completed_at_playback = COALESCE(completed_at_playback, ?),
             post_score = ?,
             delta_score = ?,
             worked_rating = ?,
@@ -4254,6 +5366,7 @@ export default {
             finalMilestonePct,
             finalGenre,
             JSON.stringify(liveAdjustments),
+            now,
             postScore,
             delta,
             body.workedRating,
@@ -4281,9 +5394,12 @@ export default {
           )
           .run();
 
+        const profileId = String(row.profile_id);
+        const profileIsInternal = await isInternalProfile(env.DB, profileId);
+
         // Feed anonymized study outcome into the open Study Lab Leaderboard!
         const specId = (row.study_spec_id ? String(row.study_spec_id) : body.studySpecId) || null;
-        if (specId) {
+        if (specId && !profileIsInternal) {
           await env.DB.prepare(
             `INSERT INTO study_outcomes (
               id, study_spec_id, study_title, entrainment_type, frequency_hz,
@@ -4312,7 +5428,6 @@ export default {
         let cohortUpdated = { successRatePct: 0, trials: 0 };
         let profileUpdated = { successRatePct: 0, trials: 0 };
         let profileGenreUpdated = { successRatePct: 0, trials: 0 };
-        const profileId = String(row.profile_id);
         const tags = body.feedbackTags ?? [];
 
         // Decouple Layer 1 (Protocol Sound) vs Layer 2 (Music Taste) rewards so disliking one never sabotages the other
@@ -4338,7 +5453,7 @@ export default {
           genreReward = Number(Math.min(0.88, Math.max(genreReward, 0.64)).toFixed(3));
         }
 
-        if (!session.isControlTrial) {
+        if (!profileIsInternal && !session.isControlTrial) {
           const marginalScopes = extractMarginalScopesFromSession(session);
           const cohortParts = session.cohortKey.split('|');
           const sessionGoalKey =
@@ -4446,7 +5561,7 @@ export default {
           cohortUpdated = cUp;
           profileUpdated = pUp;
           profileGenreUpdated = pGenreUp;
-        } else {
+        } else if (!profileIsInternal) {
           // Control trial still updates Layer 2 genre preference cleanly
           const [, pGenreUp] = await Promise.all([
             updateBanditScope(env.DB, {
@@ -4492,7 +5607,7 @@ export default {
         }
 
         // Track-Level Darwinian Bandit: score exact studio stems by <60s bounce vs >=90% completion & PVT ms lift
-        if (cleanTrackKey) {
+        if (!profileIsInternal && cleanTrackKey) {
           let trackReward = genreReward;
           if (actualSec < 60) {
             trackReward = Math.min(0.15, trackReward);
@@ -4611,6 +5726,40 @@ export default {
           )
           .run();
 
+        ctx.waitUntil(
+          Promise.all([
+            actualSec >= 300
+              ? logFunnelEvent(env.DB, {
+                  eventType: 'five_min',
+                  profileId,
+                  sessionId: body.sessionId,
+                  utmSource: row.utm_source ? String(row.utm_source) : null,
+                  utmCampaign: row.utm_campaign ? String(row.utm_campaign) : null,
+                  refCode: row.ref_code ? String(row.ref_code) : null,
+                  isInternal: profileIsInternal,
+                })
+              : Promise.resolve(),
+            logFunnelEvent(env.DB, {
+              eventType: 'session_complete',
+              profileId,
+              sessionId: body.sessionId,
+              utmSource: row.utm_source ? String(row.utm_source) : null,
+              utmCampaign: row.utm_campaign ? String(row.utm_campaign) : null,
+              refCode: row.ref_code ? String(row.ref_code) : null,
+              isInternal: profileIsInternal,
+              meta: { reason: 'debrief', actualSec, completionRatio },
+            }),
+            !profileIsInternal
+              ? awardReferralIfQualified(env.DB, env, {
+                  profileId,
+                  sessionId: body.sessionId,
+                  actualDurationSec: actualSec,
+                  completionRatio,
+                })
+              : Promise.resolve(false),
+          ])
+        );
+
         return json(
           {
             ok: true,
@@ -4673,6 +5822,7 @@ export default {
         const completionRatio = Number(Math.min(1, Math.max(0, actualSec / plannedSec)).toFixed(3));
         const prevImplicitWeight = Number(existing.implicit_applied_weight ?? 0);
         const researchConsent = Number(existing.research_consent ?? 1) === 1;
+        const profileIsInternal = await isInternalProfile(env.DB, String(existing.profile_id));
 
         let implicitReward =
           existing.implicit_reward_score !== null && existing.implicit_reward_score !== undefined
@@ -4681,7 +5831,7 @@ export default {
         let implicitWeight = prevImplicitWeight;
         let retentionOutcome = session.retentionOutcome ?? null;
 
-        if (researchConsent && actualSec >= 10 && prevImplicitWeight === 0) {
+        if (!profileIsInternal && researchConsent && actualSec >= 10 && prevImplicitWeight === 0) {
           const isEarlyBounce = actualSec < 90 || (completionRatio < 0.25 && actualSec < 600);
           const computed = computeImplicitReward({
             actualDurationSec: actualSec,
@@ -4711,7 +5861,7 @@ export default {
               completionRatio,
             }),
           ];
-          if (!session.isControlTrial) {
+          if (!profileIsInternal && !session.isControlTrial) {
             const marginalScopes = extractMarginalScopesFromSession(session);
             updates.push(
               updateBanditScope(env.DB, {
@@ -4804,36 +5954,41 @@ export default {
           comboAggRes,
           recentRes,
         ] = await Promise.all([
-          env.DB.prepare('SELECT COUNT(*) AS c FROM profiles').first<{ c: number }>(),
+          env.DB.prepare('SELECT COUNT(*) AS c FROM profiles WHERE COALESCE(is_internal, 0) = 0').first<{ c: number }>(),
           env.DB.prepare(
             `SELECT
                COUNT(*) AS total_sessions,
-               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_debriefs,
-               SUM(CASE WHEN status = 'pending_debrief' AND actual_duration_sec >= 60 THEN 1 ELSE 0 END) AS pending_debriefs,
-               SUM(CASE WHEN is_exploration = 1 THEN 1 ELSE 0 END) AS exploration_count,
-               SUM(CASE WHEN status = 'completed' AND (worked_rating = 'yes' OR (worked_rating = 'partial' AND COALESCE(delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS positive_completed,
-               AVG(CASE WHEN status = 'completed' THEN delta_score END) AS avg_delta
-             FROM sessions`
+               SUM(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN 1 ELSE 0 END) AS completed_debriefs,
+               SUM(CASE WHEN s.status = 'pending_debrief' AND s.actual_duration_sec >= 60 THEN 1 ELSE 0 END) AS pending_debriefs,
+               SUM(CASE WHEN s.is_exploration = 1 THEN 1 ELSE 0 END) AS exploration_count,
+               SUM(CASE WHEN s.status = 'completed' AND (s.worked_rating = 'yes' OR (s.worked_rating = 'partial' AND COALESCE(s.delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS positive_completed,
+               AVG(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN s.delta_score END) AS avg_delta
+             FROM sessions s
+             JOIN profiles p ON p.id = s.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0`
           ).first<Record<string, unknown>>(),
           env.DB.prepare(
             `SELECT
-               is_control_trial,
-               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS comp_n,
-               AVG(CASE WHEN status = 'completed' THEN delta_score END) AS avg_delta,
-               SUM(CASE WHEN status = 'completed' AND (worked_rating = 'yes' OR (worked_rating = 'partial' AND COALESCE(delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n,
-               AVG(CASE WHEN actual_duration_sec >= 10 THEN completion_ratio END) AS avg_ret
-             FROM sessions
-             GROUP BY is_control_trial`
+               s.is_control_trial,
+               SUM(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN 1 ELSE 0 END) AS comp_n,
+               AVG(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN s.delta_score END) AS avg_delta,
+               SUM(CASE WHEN s.status = 'completed' AND (s.worked_rating = 'yes' OR (s.worked_rating = 'partial' AND COALESCE(s.delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n,
+               AVG(CASE WHEN s.actual_duration_sec >= 10 THEN s.completion_ratio END) AS avg_ret
+             FROM sessions s
+             JOIN profiles p ON p.id = s.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0
+             GROUP BY s.is_control_trial`
           ).all<Record<string, unknown>>(),
           env.DB.prepare(
             `SELECT
                COUNT(*) AS tracked_n,
-               AVG(completion_ratio) AS avg_comp,
-               SUM(CASE WHEN completion_ratio >= 0.75 THEN 1 ELSE 0 END) AS completed_75_n,
-               SUM(CASE WHEN retention_outcome = 'early_bounce' OR (status != 'completed' AND actual_duration_sec > 0 AND actual_duration_sec < 90) THEN 1 ELSE 0 END) AS bounce_n,
-               SUM(CASE WHEN genre_swapped_at_sec IS NOT NULL AND genre_swapped_at_sec < 60 THEN 1 ELSE 0 END) AS swap_n
-             FROM sessions
-             WHERE actual_duration_sec >= 10 OR status = 'completed'`
+               AVG(s.completion_ratio) AS avg_comp,
+               SUM(CASE WHEN s.completion_ratio >= 0.75 OR s.status = 'completed' THEN 1 ELSE 0 END) AS completed_75_n,
+               SUM(CASE WHEN s.retention_outcome = 'early_bounce' OR (s.status != 'completed' AND s.actual_duration_sec > 0 AND s.actual_duration_sec < 90) THEN 1 ELSE 0 END) AS bounce_n,
+               SUM(CASE WHEN s.genre_swapped_at_sec IS NOT NULL AND s.genre_swapped_at_sec < 60 THEN 1 ELSE 0 END) AS swap_n
+             FROM sessions s
+             JOIN profiles p ON p.id = s.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0 AND (s.actual_duration_sec >= 10 OR s.status = 'completed')`
           ).first<Record<string, unknown>>(),
           env.DB.prepare(
             `SELECT
@@ -4843,22 +5998,26 @@ export default {
                SUM(CASE WHEN span_hours >= 12 AND span_hours <= 168 THEN 1 ELSE 0 END) AS d7_profiles
              FROM (
                SELECT
-                 profile_id,
+                 s.profile_id,
                  COUNT(*) AS session_count,
-                 (julianday(MAX(created_at)) - julianday(MIN(created_at))) * 24.0 AS span_hours
-               FROM sessions
-               GROUP BY profile_id
+                 (julianday(MAX(s.created_at)) - julianday(MIN(s.created_at))) * 24.0 AS span_hours
+               FROM sessions s
+               JOIN profiles p ON p.id = s.profile_id
+               WHERE COALESCE(p.is_internal, 0) = 0
+               GROUP BY s.profile_id
              )`
           ).first<Record<string, unknown>>(),
           env.DB.prepare(
             `SELECT
-               cohort_key,
+               s.cohort_key,
                COUNT(*) AS total_sessions,
-               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed_sessions,
-               AVG(CASE WHEN status = 'completed' THEN delta_score END) AS avg_delta,
-               SUM(CASE WHEN status = 'completed' AND (worked_rating = 'yes' OR (worked_rating = 'partial' AND COALESCE(delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n
-             FROM sessions
-             GROUP BY cohort_key
+               SUM(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN 1 ELSE 0 END) AS completed_sessions,
+               AVG(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN s.delta_score END) AS avg_delta,
+               SUM(CASE WHEN s.status = 'completed' AND (s.worked_rating = 'yes' OR (s.worked_rating = 'partial' AND COALESCE(s.delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n
+             FROM sessions s
+             JOIN profiles p ON p.id = s.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0
+             GROUP BY s.cohort_key
              ORDER BY total_sessions DESC
              LIMIT 30`
           ).all<Record<string, unknown>>(),
@@ -4870,33 +6029,42 @@ export default {
             : Promise.resolve({ results: [] as Record<string, unknown>[] }),
           env.DB.prepare(
             `SELECT
-               music_genre,
+               s.music_genre,
                COUNT(*) AS total_n,
-               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS comp_n,
-               SUM(CASE WHEN status = 'completed' AND (worked_rating = 'yes' OR (worked_rating = 'partial' AND COALESCE(delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n,
-               AVG(CASE WHEN status = 'completed' THEN delta_score END) AS avg_delta,
-               AVG(CASE WHEN actual_duration_sec >= 10 THEN completion_ratio END) AS avg_ret
-             FROM sessions
-             GROUP BY music_genre
+               SUM(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN 1 ELSE 0 END) AS comp_n,
+               SUM(CASE WHEN s.status = 'completed' AND (s.worked_rating = 'yes' OR (s.worked_rating = 'partial' AND COALESCE(s.delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n,
+               AVG(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN s.delta_score END) AS avg_delta,
+               AVG(CASE WHEN s.actual_duration_sec >= 10 THEN s.completion_ratio END) AS avg_ret
+             FROM sessions s
+             JOIN profiles p ON p.id = s.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0
+             GROUP BY s.music_genre
              ORDER BY comp_n DESC, total_n DESC
              LIMIT 24`
           ).all<Record<string, unknown>>(),
           env.DB.prepare(
             `SELECT
-               cohort_key,
-               arm_name,
-               music_genre,
+               s.cohort_key,
+               s.arm_name,
+               s.music_genre,
                COUNT(*) AS sessions_n,
-               SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS comp_n,
-               SUM(CASE WHEN status = 'completed' AND (worked_rating = 'yes' OR (worked_rating = 'partial' AND COALESCE(delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n,
-               AVG(CASE WHEN status = 'completed' THEN delta_score END) AS avg_delta,
-               AVG(CASE WHEN actual_duration_sec >= 10 THEN completion_ratio END) AS avg_ret
-             FROM sessions
-             GROUP BY cohort_key, arm_name, music_genre
+               SUM(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN 1 ELSE 0 END) AS comp_n,
+               SUM(CASE WHEN s.status = 'completed' AND (s.worked_rating = 'yes' OR (s.worked_rating = 'partial' AND COALESCE(s.delta_score, 0) > 0)) THEN 1 ELSE 0 END) AS pos_n,
+               AVG(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN s.delta_score END) AS avg_delta,
+               AVG(CASE WHEN s.actual_duration_sec >= 10 THEN s.completion_ratio END) AS avg_ret
+             FROM sessions s
+             JOIN profiles p ON p.id = s.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0
+             GROUP BY s.cohort_key, s.arm_name, s.music_genre
              ORDER BY sessions_n DESC
              LIMIT 12`
           ).all<Record<string, unknown>>(),
-          env.DB.prepare('SELECT * FROM sessions ORDER BY created_at DESC LIMIT 20').all<Record<string, unknown>>(),
+          env.DB.prepare(
+            `SELECT s.* FROM sessions s
+             JOIN profiles p ON p.id = s.profile_id
+             WHERE COALESCE(p.is_internal, 0) = 0
+             ORDER BY s.created_at DESC LIMIT 20`
+          ).all<Record<string, unknown>>(),
         ]);
 
         const totalSessions = Number(totalsRow?.total_sessions ?? 0);
@@ -5097,7 +6265,7 @@ export default {
                AVG(COALESCE(s.completion_ratio, 0)) AS avg_comp
              FROM sessions s
              JOIN profiles p ON p.id = s.profile_id
-             WHERE p.research_consent = 1 AND s.actual_duration_sec >= 15`
+             WHERE p.research_consent = 1 AND COALESCE(p.is_internal, 0) = 0 AND s.actual_duration_sec >= 15`
           ).first<Record<string, unknown>>(),
           env.DB.prepare(
             `SELECT
@@ -5110,7 +6278,7 @@ export default {
                s.arm_name,
                COUNT(*) AS n_sessions,
                SUM(CASE WHEN s.worked_rating = 'yes' OR (s.worked_rating = 'partial' AND COALESCE(s.delta_score, 0) > 0) THEN 1 ELSE 0 END) AS pos_explicit,
-               SUM(CASE WHEN s.status = 'completed' THEN 1 ELSE 0 END) AS n_explicit,
+               SUM(CASE WHEN s.status = 'completed' AND s.worked_rating IS NOT NULL THEN 1 ELSE 0 END) AS n_explicit,
                SUM(CASE WHEN MAX(COALESCE(s.max_milestone_pct, 0), CAST(ROUND(COALESCE(s.completion_ratio, 0) * 100) AS INTEGER)) >= 25 THEN 1 ELSE 0 END) AS m25,
                SUM(CASE WHEN MAX(COALESCE(s.max_milestone_pct, 0), CAST(ROUND(COALESCE(s.completion_ratio, 0) * 100) AS INTEGER)) >= 50 THEN 1 ELSE 0 END) AS m50,
                SUM(CASE WHEN MAX(COALESCE(s.max_milestone_pct, 0), CAST(ROUND(COALESCE(s.completion_ratio, 0) * 100) AS INTEGER)) >= 75 THEN 1 ELSE 0 END) AS m75,
@@ -5119,7 +6287,7 @@ export default {
                MAX(s.music_genre) AS sample_genre
              FROM sessions s
              JOIN profiles p ON p.id = s.profile_id
-             WHERE p.research_consent = 1 AND s.is_control_trial = 0 AND s.actual_duration_sec >= 15
+             WHERE p.research_consent = 1 AND COALESCE(p.is_internal, 0) = 0 AND s.is_control_trial = 0 AND s.actual_duration_sec >= 15
              GROUP BY prof_key, s.current_state, s.target_state, s.arm_name
              HAVING COUNT(*) >= 5
              ORDER BY n_sessions DESC
@@ -5236,6 +6404,252 @@ export default {
           `SELECT * FROM dataset_inquiries ORDER BY created_at DESC LIMIT 200`
         ).all<Record<string, unknown>>();
         return json({ count: rows.results.length, inquiries: rows.results }, 200, request);
+      }
+
+      // GET /api/admin/funnel — Read-Only Founding Beta & Referral Funnel Dashboard (ADMIN_TOKEN protected)
+      if (url.pathname === '/api/admin/funnel' && request.method === 'GET') {
+        if (!isAuthorizedAdminToken(request, env)) {
+          return json({ error: 'Unauthorized (provide X-Admin-Token header).' }, 401, request);
+        }
+
+        const [
+          foundingBeta,
+          profileAgg,
+          funnelRes,
+          utmRes,
+          tierRes,
+          refAgg,
+          commAgg,
+          profilesRes,
+        ] = await Promise.all([
+          getFoundingBetaConfig(env.DB, env),
+          env.DB.prepare(
+            `SELECT
+               SUM(CASE WHEN COALESCE(is_internal, 0) = 0 THEN 1 ELSE 0 END) AS external_profiles,
+               SUM(CASE WHEN COALESCE(is_internal, 0) = 1 THEN 1 ELSE 0 END) AS internal_profiles,
+               SUM(CASE WHEN COALESCE(is_internal, 0) = 0 AND founding_member_number IS NOT NULL THEN 1 ELSE 0 END) AS founding_members
+             FROM profiles`
+          ).first<{ external_profiles?: number; internal_profiles?: number; founding_members?: number }>(),
+          env.DB.prepare(
+            `SELECT
+               day,
+               SUM(CASE WHEN event_type = 'visit' THEN 1 ELSE 0 END) AS visits,
+               COUNT(DISTINCT CASE WHEN event_type = 'visit' AND anon_visitor_hash IS NOT NULL THEN anon_visitor_hash END) AS unique_visitors,
+               SUM(CASE WHEN event_type = 'session_start' THEN 1 ELSE 0 END) AS session_starts,
+               SUM(CASE WHEN event_type = 'five_min' THEN 1 ELSE 0 END) AS five_min_marks,
+               SUM(CASE WHEN event_type = 'session_complete' THEN 1 ELSE 0 END) AS sessions_completed,
+               SUM(CASE WHEN event_type = 'return_d1' THEN 1 ELSE 0 END) AS return_d1,
+               SUM(CASE WHEN event_type = 'return_d3' THEN 1 ELSE 0 END) AS return_d3,
+               SUM(CASE WHEN event_type = 'return_d7' THEN 1 ELSE 0 END) AS return_d7,
+               SUM(CASE WHEN event_type = 'price_reserved' THEN 1 ELSE 0 END) AS reservations
+             FROM funnel_events
+             WHERE COALESCE(is_internal, 0) = 0
+             GROUP BY day
+             ORDER BY day DESC
+             LIMIT 30`
+          ).all<Record<string, unknown>>(),
+          env.DB.prepare(
+            `SELECT
+               COALESCE(NULLIF(utm_source, ''), 'direct') AS utm_source,
+               COALESCE(NULLIF(utm_campaign, ''), 'none') AS utm_campaign,
+               COALESCE(NULLIF(ref_code, ''), 'none') AS ref_code,
+               SUM(CASE WHEN event_type = 'visit' THEN 1 ELSE 0 END) AS visits,
+               SUM(CASE WHEN event_type = 'session_start' THEN 1 ELSE 0 END) AS session_starts,
+               SUM(CASE WHEN event_type = 'session_complete' THEN 1 ELSE 0 END) AS sessions_completed,
+               SUM(CASE WHEN event_type = 'price_reserved' THEN 1 ELSE 0 END) AS reservations
+             FROM funnel_events
+             WHERE COALESCE(is_internal, 0) = 0
+             GROUP BY 1, 2, 3
+             ORDER BY visits DESC, session_starts DESC
+             LIMIT 40`
+          ).all<Record<string, unknown>>(),
+          env.DB.prepare(
+            `SELECT price_tier, COUNT(*) AS cnt
+             FROM founding_reservations
+             GROUP BY price_tier
+             ORDER BY cnt DESC`
+          ).all<{ price_tier?: string; cnt?: number }>(),
+          env.DB.prepare(
+            `SELECT status, COUNT(*) AS cnt FROM referral_attributions GROUP BY status`
+          ).all<{ status?: string; cnt?: number }>(),
+          env.DB.prepare(
+            `SELECT COALESCE(SUM(commission_cents), 0) AS total_cents FROM referral_commissions`
+          ).first<{ total_cents?: number }>(),
+          env.DB.prepare(
+            `SELECT
+               p.id,
+               p.display_name,
+               p.age_band,
+               p.role,
+               p.occupation_label,
+               p.plan_tier,
+               p.pro_source,
+               p.pro_until,
+               p.founding_member_number,
+               p.referral_code,
+               p.utm_source,
+               p.utm_campaign,
+               COALESCE(p.is_internal, 0) AS is_internal,
+               p.created_at,
+               COUNT(s.id) AS session_count,
+               SUM(CASE WHEN s.status = 'completed' OR COALESCE(s.is_completed, 0) = 1 THEN 1 ELSE 0 END) AS completed_count
+             FROM profiles p
+             LEFT JOIN sessions s ON s.profile_id = p.id
+             GROUP BY p.id
+             ORDER BY p.created_at DESC
+             LIMIT 120`
+          ).all<Record<string, unknown>>(),
+        ]);
+
+        const daily: AdminFunnelDailyRow[] = (funnelRes.results ?? []).map((r) => ({
+          day: String(r.day ?? ''),
+          visits: Number(r.visits ?? 0),
+          uniqueVisitors: Number(r.unique_visitors ?? 0),
+          sessionStarts: Number(r.session_starts ?? 0),
+          fiveMinMarks: Number(r.five_min_marks ?? 0),
+          sessionsCompleted: Number(r.sessions_completed ?? 0),
+          returnD1: Number(r.return_d1 ?? 0),
+          returnD3: Number(r.return_d3 ?? 0),
+          returnD7: Number(r.return_d7 ?? 0),
+          reservations: Number(r.reservations ?? 0),
+        }));
+
+        const totalVisits = daily.reduce((a, d) => a + d.visits, 0);
+        const totalStarts = daily.reduce((a, d) => a + d.sessionStarts, 0);
+        const totalFiveMin = daily.reduce((a, d) => a + d.fiveMinMarks, 0);
+        const totalCompleted = daily.reduce((a, d) => a + d.sessionsCompleted, 0);
+        const totalReturnD1 = daily.reduce((a, d) => a + d.returnD1, 0);
+        const totalReturnD3 = daily.reduce((a, d) => a + d.returnD3, 0);
+        const totalReturnD7 = daily.reduce((a, d) => a + d.returnD7, 0);
+        const totalReservations = (tierRes.results ?? []).reduce((a, r) => a + Number(r.cnt ?? 0), 0);
+
+        let referralsPending = 0;
+        let referralsQualified = 0;
+        for (const r of refAgg.results ?? []) {
+          if (r.status === 'pending') referralsPending += Number(r.cnt ?? 0);
+          if (r.status === 'rewarded') referralsQualified += Number(r.cnt ?? 0);
+        }
+
+        const summary: AdminFunnelSummary = {
+          foundingBeta,
+          totals: {
+            externalProfiles: Number(profileAgg?.external_profiles ?? 0),
+            internalProfiles: Number(profileAgg?.internal_profiles ?? 0),
+            foundingMembers: Number(profileAgg?.founding_members ?? 0),
+            visits: totalVisits,
+            sessionStarts: totalStarts,
+            fiveMinMarks: totalFiveMin,
+            sessionsCompleted: totalCompleted,
+            completionRatePct: totalStarts > 0 ? Math.round((totalCompleted / totalStarts) * 100) : 0,
+            returnD1: totalReturnD1,
+            returnD3: totalReturnD3,
+            returnD7: totalReturnD7,
+            reservations: totalReservations,
+            referralsPending,
+            referralsQualified,
+            accruedCommissionCents: Number(commAgg?.total_cents ?? 0),
+          },
+          daily,
+          utmBreakdown: (utmRes.results ?? []).map((r) => ({
+            utmSource: String(r.utm_source ?? 'direct'),
+            utmCampaign: String(r.utm_campaign ?? 'none'),
+            refCode: String(r.ref_code ?? 'none'),
+            visits: Number(r.visits ?? 0),
+            sessionStarts: Number(r.session_starts ?? 0),
+            sessionsCompleted: Number(r.sessions_completed ?? 0),
+            reservations: Number(r.reservations ?? 0),
+          })),
+          reservationTiers: (tierRes.results ?? []).map((r) => ({
+            priceTier: String(r.price_tier ?? ''),
+            count: Number(r.cnt ?? 0),
+          })),
+          profiles: (profilesRes.results ?? []).map((r) => ({
+            id: String(r.id),
+            displayName: r.display_name ? String(r.display_name) : null,
+            ageBand: String(r.age_band ?? '25-34'),
+            role: String(r.role ?? 'other'),
+            occupationLabel: r.occupation_label ? String(r.occupation_label) : null,
+            planTier: String(r.plan_tier ?? 'free'),
+            proSource: r.pro_source ? String(r.pro_source) : null,
+            proUntil: r.pro_until ? String(r.pro_until) : null,
+            foundingMemberNumber:
+              r.founding_member_number !== null && r.founding_member_number !== undefined
+                ? Number(r.founding_member_number)
+                : null,
+            referralCode: r.referral_code ? String(r.referral_code) : null,
+            utmSource: r.utm_source ? String(r.utm_source) : null,
+            utmCampaign: r.utm_campaign ? String(r.utm_campaign) : null,
+            sessionCount: Number(r.session_count ?? 0),
+            completedCount: Number(r.completed_count ?? 0),
+            isInternal: Number(r.is_internal ?? 0) === 1,
+            createdAt: String(r.created_at ?? ''),
+          })),
+        };
+
+        return json({ summary }, 200, request);
+      }
+
+      // POST /api/admin/profile-internal — Toggle is_internal flag on a profile & sync funnel isolation
+      if (url.pathname === '/api/admin/profile-internal' && request.method === 'POST') {
+        if (!isAuthorizedAdminToken(request, env)) {
+          return json({ error: 'Unauthorized (provide X-Admin-Token header).' }, 401, request);
+        }
+        const body = (await request.json().catch(() => ({}))) as {
+          profileId?: string;
+          isInternal?: boolean;
+        };
+        const profileId = String(body.profileId ?? '').trim();
+        if (!profileId) return json({ error: 'Missing profileId' }, 400, request);
+        const flag = body.isInternal ? 1 : 0;
+
+        await Promise.all([
+          env.DB.prepare('UPDATE profiles SET is_internal = ?, updated_at = ? WHERE id = ?')
+            .bind(flag, new Date().toISOString(), profileId)
+            .run(),
+          env.DB.prepare('UPDATE funnel_events SET is_internal = ? WHERE profile_id = ?')
+            .bind(flag, profileId)
+            .run()
+            .catch(() => {}),
+        ]);
+
+        if (flag === 1) {
+          await env.DB.prepare(
+            `DELETE FROM bandit_stats
+             WHERE scope_type IN ('profile', 'profile_genre', 'profile_state', 'profile_chrono', 'profile_track')
+               AND (scope_id = ? OR scope_id LIKE ?)`
+          )
+            .bind(profileId, `${profileId}|%`)
+            .run()
+            .catch(() => {});
+        }
+
+        return json({ ok: true, profileId, isInternal: flag === 1 }, 200, request);
+      }
+
+      // POST /api/admin/cleanup-internal-bandit — Removes personal bandit rows for any is_internal=1 profiles
+      if (url.pathname === '/api/admin/cleanup-internal-bandit' && request.method === 'POST') {
+        if (!isAuthorizedAdminToken(request, env)) {
+          return json({ error: 'Unauthorized (provide X-Admin-Token header).' }, 401, request);
+        }
+        const internalRows = await env.DB.prepare(
+          'SELECT id FROM profiles WHERE COALESCE(is_internal, 0) = 1'
+        ).all<{ id?: string }>();
+        let removedPersonalScopes = 0;
+        for (const r of internalRows.results ?? []) {
+          if (!r.id) continue;
+          const res = await env.DB.prepare(
+            `DELETE FROM bandit_stats
+             WHERE scope_type IN ('profile', 'profile_genre', 'profile_state', 'profile_chrono', 'profile_track')
+               AND (scope_id = ? OR scope_id LIKE ?)`
+          )
+            .bind(r.id, `${r.id}|%`)
+            .run()
+            .catch(() => null);
+          if (res?.meta && typeof (res.meta as { changes?: number }).changes === 'number') {
+            removedPersonalScopes += Number((res.meta as { changes?: number }).changes);
+          }
+        }
+        return json({ ok: true, internalProfileCount: internalRows.results.length, removedPersonalScopes }, 200, request);
       }
 
       // POST /api/admin/seed-studio-stem — Admin-Protected Lyria 3.5 Core Stem Generator (Preserves SynthID Watermark!)
@@ -5607,6 +7021,7 @@ export default {
                 `UPDATE profiles
                  SET plan_tier = 'pro',
                      pro_until = COALESCE(pro_until, ?),
+                     pro_source = 'stripe',
                      stripe_customer_id = COALESCE(?, stripe_customer_id),
                      stripe_subscription_id = COALESCE(?, stripe_subscription_id),
                      billing_email = COALESCE(?, billing_email),
@@ -5633,12 +7048,13 @@ export default {
                 `UPDATE profiles
                  SET plan_tier = ?,
                      pro_until = COALESCE(?, pro_until),
+                     pro_source = CASE WHEN ? = 'pro' THEN 'stripe' ELSE pro_source END,
                      stripe_customer_id = COALESCE(?, stripe_customer_id),
                      stripe_subscription_id = COALESCE(?, stripe_subscription_id),
                      updated_at = ?
                  WHERE id = ?`
               )
-                .bind(active ? 'pro' : 'free', proUntil, customerId, subId, now, profileId)
+                .bind(active ? 'pro' : 'free', proUntil, active ? 'pro' : 'free', customerId, subId, now, profileId)
                 .run();
             } else if (eventType === 'customer.subscription.deleted') {
               await env.DB.prepare(
@@ -5655,7 +7071,7 @@ export default {
                   : new Date(Date.now() + 35 * 24 * 60 * 60 * 1000).toISOString();
               await env.DB.prepare(
                 `UPDATE profiles
-                 SET plan_tier = 'pro', pro_until = ?, updated_at = ?
+                 SET plan_tier = 'pro', pro_until = ?, pro_source = 'stripe', updated_at = ?
                  WHERE id = ?`
               )
                 .bind(proUntil, now, profileId)
@@ -5673,6 +7089,62 @@ export default {
               .bind(eventId, eventType, profileId || null, customerId, subId, amountCents, currency, now)
               .run()
               .catch(() => {});
+
+            if (
+              profileId &&
+              amountCents > 0 &&
+              (eventType === 'checkout.session.completed' || eventType === 'invoice.paid')
+            ) {
+              try {
+                const paidUser = await env.DB.prepare(
+                  `SELECT id, referred_by_profile_id, created_at, COALESCE(is_internal, 0) AS is_int
+                   FROM profiles WHERE id = ?`
+                )
+                  .bind(profileId)
+                  .first<{
+                    id?: string;
+                    referred_by_profile_id?: string | null;
+                    created_at?: string;
+                    is_int?: number;
+                  }>();
+                const referrerId = paidUser?.referred_by_profile_id
+                  ? String(paidUser.referred_by_profile_id)
+                  : '';
+                const signupMs = paidUser?.created_at ? Date.parse(paidUser.created_at) : 0;
+                const withinFirst12Months =
+                  signupMs > 0 && Date.now() - signupMs <= 365 * 24 * 60 * 60 * 1000;
+                if (
+                  referrerId &&
+                  referrerId !== profileId &&
+                  Number(paidUser?.is_int ?? 0) === 0 &&
+                  withinFirst12Months &&
+                  !(await isInternalProfile(env.DB, referrerId))
+                ) {
+                  const commissionCents = Math.round(amountCents * 0.3);
+                  if (commissionCents > 0) {
+                    await env.DB.prepare(
+                      `INSERT OR IGNORE INTO referral_commissions (
+                         id, referrer_profile_id, referred_profile_id, stripe_event_id,
+                         gross_amount_cents, commission_cents, currency, status, created_at
+                       ) VALUES (?, ?, ?, ?, ?, ?, ?, 'accrued_manual', ?)`
+                    )
+                      .bind(
+                        `rc_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`,
+                        referrerId,
+                        profileId,
+                        eventId,
+                        amountCents,
+                        commissionCents,
+                        currency,
+                        now
+                      )
+                      .run();
+                  }
+                }
+              } catch {
+                // Non-blocking on minimal unit test mock schemas
+              }
+            }
           }
         } catch (webhookErr) {
           if (eventId) {
@@ -5749,7 +7221,7 @@ export default {
             s.completed_at
            FROM sessions s
            JOIN profiles p ON p.id = s.profile_id
-           WHERE p.research_consent = 1
+           WHERE p.research_consent = 1 AND COALESCE(p.is_internal, 0) = 0
            ORDER BY s.created_at DESC`
         ).all<Record<string, unknown>>();
 

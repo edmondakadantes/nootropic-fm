@@ -660,7 +660,9 @@ export function CheckInView({
     }
   };
 
-  const handleLaunchCircadianRitual = async (ritual: CircadianRitualPreset) => {
+  const handleLaunchCircadianRitual = async (
+    ritual: Omit<CircadianRitualPreset, 'id'> & { id: string }
+  ) => {
     const micro =
       NEURAL_MICRO_STATES.find((s) => s.id === ritual.microStateId) ?? DEFAULT_MICRO_STATE;
     const coords = { energy: micro.energy, clarity: micro.clarity };
@@ -741,6 +743,18 @@ export function CheckInView({
       setStarting(false);
     }
   };
+
+  const handleStartDeepWorkFocus = () =>
+    handleLaunchCircadianRitual({
+      id: 'deep_work_focus_25m',
+      label: 'Start 25-min Deep Work Focus',
+      sublabel: '25m · 16 Hz Focus Lock',
+      windowLabel: '1-Click',
+      microStateId: 'distracted_scattered',
+      targetState: 'deep_flow',
+      durationMin: 25,
+      genre: 'lofi_keys',
+    });
 
   const circadian = getCircadianRitualsOrdered(new Date().getHours());
   const totalBeats = isFirstVisit ? 4 : 3;
@@ -1185,6 +1199,22 @@ export function CheckInView({
             </span>
           </div>
 
+          <button
+            type="button"
+            data-testid="start-deep-work-25m"
+            disabled={starting}
+            onClick={() => void handleStartDeepWorkFocus()}
+            className="btn-aurora flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-xs font-semibold transition disabled:opacity-60"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Zap className="h-4 w-4 shrink-0" />
+              <span>Start 25-min Deep Work Focus</span>
+            </span>
+            <span className="font-mono-tech text-[10px] opacity-90">
+              1-Click · Profile Optional After
+            </span>
+          </button>
+
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {circadian.ordered.map((ritual) => {
               const isNow = ritual.id === circadian.activeId;
@@ -1439,12 +1469,12 @@ export function CheckInView({
             />
             <span>
               <strong className="inline-flex items-center gap-1 text-[#34D399]">
-                <ShieldCheck className="h-3.5 w-3.5" /> Save my anonymous profile &amp; QR Sync Code{' '}
+                <ShieldCheck className="h-3.5 w-3.5" /> Explicit GDPR Opt-In: Save my anonymous profile &amp; QR Sync Code{' '}
                 <span className="font-normal text-[#A3A39E]">(optional · uncheck for local-only mode)</span>
               </strong>{' '}
-              creates a private anonymous Sync Pass (no email, no password) so the sound adapts
-              over time and contributes anonymously to cohort metrics. Unchecked = 100% local-only
-              with zero server writes.
+              creates a private anonymous Sync Pass (no email, no password) so your sound adapts
+              over time and contributes anonymously to research cohort metrics. General Wellness
+              audio tool (18+, not a medical device). Unchecked = 100% local-only with zero server writes.
             </span>
           </label>
 

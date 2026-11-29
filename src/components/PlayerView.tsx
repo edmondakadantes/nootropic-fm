@@ -213,6 +213,7 @@ interface PlayerViewProps {
   syncCode?: string | null;
   lyriaRealtimeAvailable?: boolean;
   isPro?: boolean;
+  foundingBetaActive?: boolean;
   stripeAvailable?: boolean;
   themeMode?: 'daylight' | 'night';
   mood?: FieldMood;
@@ -266,6 +267,7 @@ export function PlayerView({
   syncCode = null,
   lyriaRealtimeAvailable: _lyriaRealtimeAvailable = false,
   isPro = false,
+  foundingBetaActive = false,
   stripeAvailable = false,
   themeMode = 'night',
   mood,
@@ -492,7 +494,9 @@ export function PlayerView({
   const activeElapsedMsRef = useRef(0);
   const lastCheckpointSecRef = useRef(0);
   const adjustmentsRef = useRef<LiveAdjustment[]>([]);
+  const isBetaUnlimited = isPro || Boolean(foundingBetaActive);
   const audioStartedRef = useRef(false);
+  const fiveMinTrackedRef = useRef(false);
   const milestonesSentRef = useRef<Set<number>>(new Set());
   const endedByUserRef = useRef(false);
   const switchedAwayRef = useRef(false);
@@ -1051,6 +1055,18 @@ export function PlayerView({
         }
       }
 
+      // First-party 5-minute mark funnel checkpoint
+      if (next >= 300 && !fiveMinTrackedRef.current) {
+        fiveMinTrackedRef.current = true;
+        void api
+          .trackFunnelEvent({
+            eventType: 'five_min',
+            profileId: profile?.id,
+            sessionId: liveSessionId,
+          })
+          .catch(() => {});
+      }
+
       // Periodic checkpoint every >=90s active playback (D1 free-tier write friendly)
       if (!isEphemeral && next - lastCheckpointSecRef.current >= 90) {
         lastCheckpointSecRef.current = next;
@@ -1063,8 +1079,8 @@ export function PlayerView({
           .catch(() => {});
       }
 
-      // Daily Free Quota + 90s Endless Stream Preview Gate for non-Pro listeners
-      if (!isPro) {
+      // Daily Free Quota + 90s Endless Stream Preview Gate for non-Pro listeners (waived during Founding Beta)
+      if (!isBetaUnlimited) {
         const nextDailyUsed = dailyFreeUsedRef.current + deltaSec;
         const isStreamingLyria = carrierModeRef.current === 'lyria_realtime';
         const nextLyriaUsed = isStreamingLyria
@@ -1138,7 +1154,7 @@ export function PlayerView({
         !voiceOutroSentRef.current &&
         voiceGuideEnabledRef.current &&
         layerMonitorRef.current !== 'science_only' &&
-        (isPro || effectiveFreeLimitSec - dailyFreeUsedRef.current > 14)
+        (isBetaUnlimited || effectiveFreeLimitSec - dailyFreeUsedRef.current > 14)
       ) {
         voiceOutroSentRef.current = true;
         triggerVoiceCueRef.current('outro_landing');
@@ -1150,6 +1166,13 @@ export function PlayerView({
         endedByUserRef.current = true;
         engineRef.current?.stop();
         setIsPlaying(false);
+        void api
+          .completeSession({
+            sessionId: liveSessionId,
+            actualDurationSec: next,
+            completedReason: 'timer_end',
+          })
+          .catch(() => {});
         onFinishToDebrief({
           actualDurationSec: next,
           liveAdjustments: adjustmentsRef.current,
@@ -1757,6 +1780,7 @@ export function PlayerView({
         energyTier: recommendation.params.energyTier,
         acousticParams: recommendation.params,
         citedStudyIds: recommendation.arm.studyIds,
+        isCompleted: elapsedRef.current >= 300,
       });
       saveStoredProfileAuth(res.profile.id, res.profileToken, res.syncCode);
       setLiveSessionId(res.sessionId);
@@ -1842,7 +1866,15 @@ export function PlayerView({
     cancelPendingAndActiveVoice(0.08);
     engineRef.current?.stop();
     setIsPlaying(false);
-    if (!isEphemeral) {
+    if (elapsedRef.current >= 300) {
+      void api
+        .completeSession({
+          sessionId: liveSessionId,
+          actualDurationSec: elapsedRef.current,
+          completedReason: 'manual_finish',
+        })
+        .catch(() => {});
+    } else if (!isEphemeral) {
       void api
         .saveProgress({
           sessionId: liveSessionId,
@@ -3160,7 +3192,7 @@ export function PlayerView({
       )}
 
       {/* 5-Minute Free Calibration Complete -> Stripe Pro Unlock Overlay */}
-      {previewLocked && !isPro && (
+      {previewLocked && !isBetaUnlimited && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-md">
           <div className="animate-step glass-stage my-auto w-full max-w-lg rounded-2xl border border-white/15 p-5 sm:p-7 space-y-5">
             {onReturnHome && (

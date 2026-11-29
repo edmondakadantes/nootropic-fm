@@ -103,6 +103,9 @@ export interface Env {
   NCBI_API_KEY?: string;
   OPENALEX_API_KEY?: string;
   ADMIN_EXPORT_KEY?: string;
+  ADMIN_TOKEN?: string;
+  FOUNDING_BETA_START?: string;
+  FOUNDING_BETA_END?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_MONTHLY?: string;

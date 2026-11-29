@@ -13,13 +13,20 @@ import {
   Zap,
 } from 'lucide-react';
 import type {
+  AcousticParams,
+  CurrentState,
+  EnergyTier,
   LiveAdjustment,
+  OutputDevice,
   PersonalNeuralMemory,
   ResolvedGenre,
+  SessionEnvironment,
+  TargetState,
   UserProfile,
   WorkedRating,
 } from '../../shared/types';
-import { api } from '../lib/api';
+import { api, saveStoredProfileAuth } from '../lib/api';
+import { ReferralPanel } from './ReferralPanel';
 import {
   computeDisclosurePrompts,
   dismissDisclosurePrompt,
@@ -82,6 +89,24 @@ interface DebriefViewProps {
   isPro?: boolean;
   freeQuotaReached?: boolean;
   themeMode?: 'daylight' | 'night';
+  foundingBetaActive?: boolean;
+  claimSnapshot?: {
+    currentState: CurrentState;
+    targetState: TargetState;
+    environment: SessionEnvironment;
+    device: OutputDevice;
+    armId: string;
+    musicGenre: string;
+    energyTier: EnergyTier;
+    acousticParams: AcousticParams;
+    citedStudyIds: string[];
+  } | null;
+  onProfileClaimed?: (claimed: {
+    profile: UserProfile;
+    profileToken: string;
+    syncCode: string;
+    sessionId: string;
+  }) => void;
   onUpgradePro?: () => void;
   onOpenOnboarding?: () => void;
   onUnlockShareBonus?: () => void;
@@ -281,6 +306,9 @@ export function DebriefView({
   isPro = false,
   freeQuotaReached = false,
   themeMode = 'night',
+  foundingBetaActive = false,
+  claimSnapshot = null,
+  onProfileClaimed,
   onUpgradePro,
   onOpenOnboarding,
   onUnlockShareBonus,
@@ -307,11 +335,64 @@ export function DebriefView({
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [learningUpdate, setLearningUpdate] = useState<DebriefLearningUpdate | null>(null);
   const [bonusUnlocked, setBonusUnlocked] = useState(false);
+  const [claimAgeInput, setClaimAgeInput] = useState('');
+  const [claimProfessionInput, setClaimProfessionInput] = useState('');
+  const [claimConsent, setClaimConsent] = useState(false);
+  const [claimingProfile, setClaimingProfile] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claimedProfile, setClaimedProfile] = useState<UserProfile | null>(null);
   const [disclosure, setDisclosure] = useState(() =>
     computeDisclosurePrompts({ profile, syncCode })
   );
 
   const isStudyLabTrial = sessionId.startsWith('eph_study_');
+
+  const handleClaimPostSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!claimSnapshot) return;
+    setClaimError(null);
+    const parsedAge = Number(claimAgeInput);
+    if (!Number.isFinite(parsedAge) || parsedAge < 18 || parsedAge > 95) {
+      setClaimError('Enter an age between 18 and 95.');
+      return;
+    }
+    if (claimProfessionInput.trim().length < 2) {
+      setClaimError('Enter your role or profession (e.g. Software Engineer, Student).');
+      return;
+    }
+    if (!claimConsent) {
+      setClaimError('Explicit GDPR consent is required to create your anonymous Sync Pass.');
+      return;
+    }
+    setClaimingProfile(true);
+    try {
+      const res = await api.claimQuickTryProfile({
+        occupationLabel: claimProfessionInput.trim(),
+        age: Math.round(parsedAge),
+        currentState: claimSnapshot.currentState,
+        targetState: claimSnapshot.targetState,
+        environment: claimSnapshot.environment,
+        device: claimSnapshot.device,
+        plannedDurationMin,
+        actualDurationSec,
+        armId: claimSnapshot.armId,
+        armName,
+        studySpecId,
+        musicGenre: claimSnapshot.musicGenre,
+        energyTier: claimSnapshot.energyTier,
+        acousticParams: claimSnapshot.acousticParams,
+        citedStudyIds: claimSnapshot.citedStudyIds,
+        isCompleted: actualDurationSec >= 300 || actualDurationSec >= plannedDurationMin * 60 * 0.75,
+      });
+      saveStoredProfileAuth(res.profile.id, res.profileToken, res.syncCode);
+      setClaimedProfile(res.profile);
+      onProfileClaimed?.(res);
+    } catch (err) {
+      setClaimError(err instanceof Error ? err.message : 'Could not save profile right now.');
+    } finally {
+      setClaimingProfile(false);
+    }
+  };
 
   useEffect(() => {
     recordCompletedLocalSession();
@@ -586,7 +667,7 @@ export function DebriefView({
             )}
           </div>
 
-          {!isPro && onUpgradePro && !freeQuotaReached && !isNativePlayStoreApp() && (
+          {!isPro && !foundingBetaActive && onUpgradePro && !freeQuotaReached && !isNativePlayStoreApp() && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-400/[0.08] px-4 py-3 text-left">
               <div className="text-xs text-amber-100">
                 <strong className="text-[#F3F1EC]">Felt the difference?</strong> Unlock full sessions
@@ -601,6 +682,76 @@ export function DebriefView({
                 Go Pro
               </button>
             </div>
+          )}
+
+          {!isStudyLabTrial && !profile && !claimedProfile && claimSnapshot && (
+            <form
+              data-testid="post-session-claim-card"
+              onSubmit={(e) => void handleClaimPostSession(e)}
+              className="rounded-xl border border-emerald-400/35 bg-[#101215] p-4 text-left space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#F3F1EC]">
+                  Optional: Save Anonymous Founding Beta Profile &amp; ?ref= Link
+                </span>
+                {foundingBetaActive && (
+                  <span className="rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2 py-0.5 font-mono-tech text-[10px] font-bold text-[#34D399]">
+                    Free 14d Pro Included
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[#A3A39E]">
+                No email or password needed. Save your adaptive audio profile &amp; claim a Founding
+                Member badge (first 100 members) plus +1 month Pro per referred friend.
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <input
+                  type="number"
+                  min={18}
+                  max={95}
+                  value={claimAgeInput}
+                  onChange={(e) => setClaimAgeInput(e.target.value)}
+                  placeholder="Age (18+)"
+                  className="rounded-xl border border-white/12 bg-[#0B0C0E] px-3 py-2 text-xs text-[#F3F1EC] placeholder-[#5F605C] focus:border-emerald-400 focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={claimProfessionInput}
+                  onChange={(e) => setClaimProfessionInput(e.target.value)}
+                  placeholder="Role (e.g. Developer, Student)"
+                  className="sm:col-span-2 rounded-xl border border-white/12 bg-[#0B0C0E] px-3 py-2 text-xs text-[#F3F1EC] placeholder-[#5F605C] focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+              <label className="flex cursor-pointer items-start gap-2 text-[11px] text-[#A3A39E]">
+                <input
+                  type="checkbox"
+                  checked={claimConsent}
+                  onChange={(e) => setClaimConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-400"
+                />
+                <span>
+                  <strong className="text-[#34D399]">GDPR Explicit Consent:</strong> Save anonymous
+                  session learning &amp; Sync Pass (18+ General Wellness audio tool, not a medical
+                  device).
+                </span>
+              </label>
+              {claimError && (
+                <div className="rounded-lg border border-rose-500/40 bg-rose-500/12 px-3 py-1.5 text-xs text-rose-200">
+                  {claimError}
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={claimingProfile}
+                className="btn-aurora w-full rounded-xl px-4 py-2.5 text-xs font-semibold disabled:opacity-60"
+              >
+                {claimingProfile ? 'Saving Sync Pass...' : 'Save Founding Beta Profile & ?ref= Link'}
+              </button>
+            </form>
+          )}
+
+          {(claimedProfile || profile) && (
+            <ReferralPanel profile={claimedProfile ?? profile} />
           )}
         </div>
       </div>
@@ -918,7 +1069,7 @@ export function DebriefView({
             )}
           </div>
 
-          {!isPro && onUpgradePro && !freeQuotaReached && !isNativePlayStoreApp() && (
+          {!isPro && !foundingBetaActive && onUpgradePro && !freeQuotaReached && !isNativePlayStoreApp() && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-400/[0.08] px-4 py-3 text-left">
               <div className="text-xs text-amber-100">
                 <strong className="text-[#F3F1EC]">Felt the difference?</strong> Unlock full sessions
@@ -934,6 +1085,8 @@ export function DebriefView({
               </button>
             </div>
           )}
+
+          {profile && <ReferralPanel profile={profile} />}
         </div>
       </div>
     );

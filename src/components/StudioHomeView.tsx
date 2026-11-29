@@ -381,7 +381,22 @@ export function StudioHomeView({
               </p>
             </div>
 
-            {/* 4 Instant 1-Tap Goal Cards */}
+            {/* 1-Click Primary First Session + 4 Instant Goal Cards */}
+            <button
+              type="button"
+              data-testid="studio-start-deep-work-25m"
+              onClick={() => launchGoalDirect('distracted', 'deep_flow', 25, 'focus_lofi')}
+              className="btn-aurora flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3.5 text-left text-sm font-semibold transition"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Play className="h-4 w-4 shrink-0 fill-[#0A0B0C]" />
+                <span>Start 25-min Deep Work Focus</span>
+              </span>
+              <span className="font-mono-tech text-[10.5px] opacity-90">
+                1-Click · Profile Optional After
+              </span>
+            </button>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {DAY_ONE_GOALS.map((goal) => (
                 <button

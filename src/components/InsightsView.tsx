@@ -36,6 +36,7 @@ interface InsightsViewProps {
   profile?: UserProfile | null;
   onOpenOnboarding?: () => void;
   onOpenSoundSystems?: () => void;
+  onOpenAdminDashboard?: () => void;
 }
 
 export function InsightsView({
@@ -43,6 +44,7 @@ export function InsightsView({
   profile = null,
   onOpenOnboarding,
   onOpenSoundSystems,
+  onOpenAdminDashboard,
 }: InsightsViewProps) {
   const [insights, setInsights] = useState<ResearchInsights | null>(null);
   const [loading, setLoading] = useState(true);
@@ -932,6 +934,18 @@ export function InsightsView({
                 Download CSV
               </button>
             </div>
+            {onOpenAdminDashboard && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExportModal(false);
+                  onOpenAdminDashboard();
+                }}
+                className="w-full rounded-xl border border-emerald-400/35 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-[#34D399] hover:bg-emerald-500/20"
+              >
+                Open Funnel &amp; Isolation Admin (?view=admin)
+              </button>
+            )}
           </div>
         </div>
       )}

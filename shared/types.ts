@@ -130,6 +130,12 @@ export interface UserProfile {
   sessionCount?: number;
   planTier?: 'free' | 'pro';
   proUntil?: string | null;
+  isInternal?: boolean;
+  proSource?: 'founding_beta' | 'referral' | 'stripe' | 'admin' | null;
+  referralCode?: string | null;
+  referredByProfileId?: string | null;
+  foundingMemberNumber?: number | null;
+  referralProMonthsEarned?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -501,6 +507,114 @@ export interface ResearchInsights {
   recentSessions: SessionRecord[];
 }
 
+export type FoundingPriceTier = 'founder_4_99_mo' | 'founder_7_99_mo' | 'founder_39_yr';
+
+export type FunnelEventType =
+  | 'visit'
+  | 'session_start'
+  | 'five_min'
+  | 'session_complete'
+  | 'return_d1'
+  | 'return_d3'
+  | 'return_d7'
+  | 'price_reserved';
+
+export interface FoundingBetaConfig {
+  active: boolean;
+  startsAt: string;
+  endsAt: string;
+  foundingMembersCount: number;
+  foundingMembersCap: number;
+}
+
+export interface ReferralSummary {
+  referralCode: string;
+  shareUrl: string;
+  foundingMemberNumber: number | null;
+  foundingMembersCap: number;
+  pendingCount: number;
+  qualifiedCount: number;
+  proMonthsEarned: number;
+  maxProMonths: number;
+  commissionBalanceCents: number;
+  commissionPendingCents: number;
+  commissionHistory: Array<{
+    id: string;
+    referredProfileId: string;
+    grossAmountCents: number;
+    commissionCents: number;
+    currency: string;
+    status: string;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminFunnelDailyRow {
+  day: string;
+  visits: number;
+  uniqueVisitors: number;
+  sessionStarts: number;
+  fiveMinMarks: number;
+  sessionsCompleted: number;
+  returnD1: number;
+  returnD3: number;
+  returnD7: number;
+  reservations: number;
+}
+
+export interface AdminFunnelSummary {
+  foundingBeta: FoundingBetaConfig;
+  totals: {
+    externalProfiles: number;
+    internalProfiles: number;
+    foundingMembers: number;
+    visits: number;
+    sessionStarts: number;
+    fiveMinMarks: number;
+    sessionsCompleted: number;
+    completionRatePct: number;
+    returnD1: number;
+    returnD3: number;
+    returnD7: number;
+    reservations: number;
+    referralsPending: number;
+    referralsQualified: number;
+    accruedCommissionCents: number;
+  };
+  daily: AdminFunnelDailyRow[];
+  utmBreakdown: Array<{
+    utmSource: string;
+    utmCampaign: string;
+    refCode: string;
+    visits: number;
+    sessionStarts: number;
+    sessionsCompleted: number;
+    reservations: number;
+  }>;
+  reservationTiers: Array<{
+    priceTier: string;
+    count: number;
+  }>;
+  profiles: Array<{
+    id: string;
+    displayName: string | null;
+    ageBand: string;
+    role: string;
+    occupationLabel: string | null;
+    planTier: string;
+    proSource: string | null;
+    proUntil: string | null;
+    foundingMemberNumber: number | null;
+    referralCode: string | null;
+    utmSource: string | null;
+    utmCampaign: string | null;
+    sessionCount: number;
+    completedCount: number;
+    isInternal: boolean;
+    createdAt: string;
+  }>;
+}
+
 export interface AppRuntimeConfig {
   regionRequiresOptIn: boolean;
   countryCode: string;
@@ -517,6 +631,7 @@ export interface AppRuntimeConfig {
     energyTier: EnergyTier;
     playCount: number;
   }>;
+  foundingBeta?: FoundingBetaConfig;
 }
 
 export function ageToBand(age: number): AgeBand {

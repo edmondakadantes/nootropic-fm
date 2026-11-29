@@ -192,14 +192,14 @@
             <td>Adapts future psychoacoustic protocol recommendations to your profile. In EEA/UK/CH or when Global Privacy Control is active, database logging requires explicit opt-in; without consent, sessions run in 100% ephemeral local mode.</td>
           </tr>
           <tr>
-            <td><strong>Subscription &amp; Billing Metadata</strong></td>
-            <td>Plan tier (<code>free</code> / <code>pro</code>), subscription expiration timestamp, and payment processor reference IDs (Google Play Billing or Stripe on web, plus optional receipt email on web).</td>
-            <td>Unlocks Pro audio entitlements. Payment card numbers are processed directly by Google Play or Stripe and never touch nootropic.fm servers.</td>
+            <td><strong>Subscription &amp; Founding Beta Metadata</strong></td>
+            <td>Plan tier (<code>free</code> / <code>pro</code>), subscription expiration timestamp, optional Founding Beta price reservation email + selected pricing tier (explicit GDPR opt-in), referral attribution code (<code>?ref=CODE</code>), and payment processor reference IDs (Google Play Billing or Stripe on web).</td>
+            <td>Unlocks Pro / Founding Beta audio entitlements, contacts opt-in reservation holders once when beta ends, and tracks affiliate referral rewards. Payment card numbers are processed directly by Google Play or Stripe and never touch nootropic.fm servers.</td>
           </tr>
           <tr>
-            <td><strong>Security &amp; Rate-Limit Counters</strong></td>
-            <td>One-way cryptographic hashes of network IP / session nonces with short automatic expiration.</td>
-            <td>Prevents automated abuse and protects real-time audio streaming infrastructure.</td>
+            <td><strong>First-Party Funnel &amp; Anti-Abuse Counters</strong></td>
+            <td>Pseudonymous random visitor/session tokens, campaign tags (<code>utm_source</code>, <code>utm_campaign</code>), and one-way cryptographic hashes of network IP / browser device identifiers with strict anti-abuse caps.</td>
+            <td>Measures aggregate external beta engagement (excluding founder/internal test accounts) and blocks referral self-farming without third-party ad pixels or brokers.</td>
           </tr>
         </tbody>
       </table>

@@ -2,6 +2,7 @@ import type { ExecutableStudySpec } from '../../shared/studySpec';
 import type { ConciergeVoiceOption } from '../../shared/voiceConcierge';
 import type {
   AcousticParams,
+  AdminFunnelSummary,
   AppRuntimeConfig,
   AudioSourceType,
   CohortIntelligenceCard,
@@ -10,6 +11,8 @@ import type {
   DatasetInquiryPayload,
   DebriefPayload,
   EnergyTier,
+  FoundingPriceTier,
+  FunnelEventType,
   GlobalRetentionFunnel,
   LiveAdjustment,
   MusicGenreChoice,
@@ -17,6 +20,7 @@ import type {
   ParsedCheckIn,
   PersonalNeuralMemory,
   ProtocolRecommendation,
+  ReferralSummary,
   ResearchInsights,
   ResolvedGenre,
   SessionEnvironment,
@@ -38,7 +42,85 @@ export const PROFILE_STORAGE_KEY = 'nootropic_fm_profile_id_v1';
 export const PROFILE_TOKEN_KEY = 'nootropic_fm_profile_token_v2';
 export const PROFILE_SYNC_CODE_KEY = 'nootropic_fm_sync_code_v2';
 export const PROFILE_EXPIRES_KEY = 'nootropic_fm_profile_expires_v2';
+export const ATTRIBUTION_STORAGE_KEY = 'nootropic_fm_attribution_v1';
+export const ANON_VISITOR_STORAGE_KEY = 'nootropic_fm_anon_visitor_v1';
+export const DEVICE_ID_STORAGE_KEY = 'nootropic_fm_device_fp_v1';
 const PROFILE_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90-day client storage TTL
+
+function randomClientHex(prefix: string): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+    }
+  } catch {
+    // ignore
+  }
+  return `${prefix}_${Math.random().toString(36).slice(2, 14)}`;
+}
+
+export function getOrCreateAnonVisitorHash(): string {
+  try {
+    const existing = localStorage.getItem(ANON_VISITOR_STORAGE_KEY);
+    if (existing) return existing;
+    const next = randomClientHex('vis');
+    localStorage.setItem(ANON_VISITOR_STORAGE_KEY, next);
+    return next;
+  } catch {
+    return randomClientHex('vis');
+  }
+}
+
+export function getOrCreateDeviceFingerprint(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    if (existing) return existing;
+    const next = randomClientHex('dev');
+    localStorage.setItem(DEVICE_ID_STORAGE_KEY, next);
+    return next;
+  } catch {
+    return randomClientHex('dev');
+  }
+}
+
+export interface StoredAttribution {
+  utmSource?: string;
+  utmCampaign?: string;
+  refCode?: string;
+  capturedAt?: number;
+}
+
+export function captureAttributionFromUrl(search: string): StoredAttribution {
+  const prev = getStoredAttribution();
+  try {
+    const sp = new URLSearchParams(search);
+    const utmSource = sp.get('utm_source')?.trim().slice(0, 64) || prev.utmSource;
+    const utmCampaign = sp.get('utm_campaign')?.trim().slice(0, 64) || prev.utmCampaign;
+    const rawRef = sp.get('ref')?.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
+    const refCode = rawRef && rawRef.length >= 4 ? rawRef : prev.refCode;
+    const merged: StoredAttribution = {
+      ...(utmSource ? { utmSource } : {}),
+      ...(utmCampaign ? { utmCampaign } : {}),
+      ...(refCode ? { refCode } : {}),
+      capturedAt: Date.now(),
+    };
+    if (utmSource || utmCampaign || refCode) {
+      localStorage.setItem(ATTRIBUTION_STORAGE_KEY, JSON.stringify(merged));
+    }
+    return merged;
+  } catch {
+    return prev;
+  }
+}
+
+export function getStoredAttribution(): StoredAttribution {
+  try {
+    const raw = localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as StoredAttribution;
+  } catch {
+    return {};
+  }
+}
 
 export function saveStoredProfileAuth(profileId: string, token?: string, syncCode?: string): void {
   try {
@@ -102,6 +184,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       'content-type': 'application/json',
+      'x-device-id': getOrCreateDeviceFingerprint(),
       ...getProfileTokenHeader(),
       ...(init?.headers ?? {}),
     },
@@ -119,11 +202,19 @@ export const api = {
 
   getConfig: () => apiFetch<{ config: AppRuntimeConfig }>('/api/config'),
 
-  saveProfile: (profile: Partial<UserProfile>) =>
-    apiFetch<{ profile: UserProfile; profileToken?: string; syncCode?: string }>('/api/profile', {
+  saveProfile: (profile: Partial<UserProfile>) => {
+    const attr = getStoredAttribution();
+    return apiFetch<{ profile: UserProfile; profileToken?: string; syncCode?: string }>('/api/profile', {
       method: 'POST',
-      body: JSON.stringify(profile),
-    }),
+      body: JSON.stringify({
+        ...profile,
+        utmSource: attr.utmSource,
+        utmCampaign: attr.utmCampaign,
+        refCode: attr.refCode,
+        deviceId: getOrCreateDeviceFingerprint(),
+      }),
+    });
+  },
 
   getProfile: (id: string) =>
     apiFetch<{
@@ -189,11 +280,19 @@ export const api = {
     ageOverride?: number;
     requestedGenre?: MusicGenreChoice;
     customGenreInput?: string;
-  }) =>
-    apiFetch<{ recommendation: ProtocolRecommendation }>('/api/protocol/start', {
+  }) => {
+    const attr = getStoredAttribution();
+    return apiFetch<{ recommendation: ProtocolRecommendation }>('/api/protocol/start', {
       method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+      body: JSON.stringify({
+        ...payload,
+        utmSource: attr.utmSource,
+        utmCampaign: attr.utmCampaign,
+        refCode: attr.refCode,
+        deviceId: getOrCreateDeviceFingerprint(),
+      }),
+    });
+  },
 
   generateCustomMusic: (payload: {
     customGenre: string;
@@ -471,16 +570,116 @@ export const api = {
     energyTier: EnergyTier;
     acousticParams: AcousticParams;
     citedStudyIds: string[];
-  }) =>
-    apiFetch<{
+    isCompleted?: boolean;
+  }) => {
+    const attr = getStoredAttribution();
+    return apiFetch<{
       profile: UserProfile;
       profileToken: string;
       syncCode: string;
       sessionId: string;
     }>('/api/session/claim-profile', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        utmSource: attr.utmSource,
+        utmCampaign: attr.utmCampaign,
+        refCode: attr.refCode,
+        deviceId: getOrCreateDeviceFingerprint(),
+      }),
+    });
+  },
+
+  completeSession: (payload: {
+    sessionId: string;
+    actualDurationSec: number;
+    completedReason?: 'timer_end' | 'manual_finish' | 'milestone_90';
+  }) => {
+    const attr = getStoredAttribution();
+    return apiFetch<{
+      ok: boolean;
+      completed?: boolean;
+      completionRatio?: number;
+      referralAwarded?: boolean;
+    }>('/api/session/complete', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        utmSource: attr.utmSource,
+        utmCampaign: attr.utmCampaign,
+        refCode: attr.refCode,
+      }),
+    });
+  },
+
+  trackFunnelEvent: (payload: {
+    eventType: FunnelEventType;
+    profileId?: string;
+    sessionId?: string;
+    priceTier?: string;
+    meta?: Record<string, unknown>;
+  }) => {
+    const attr = getStoredAttribution();
+    return apiFetch<{ ok: boolean }>('/api/funnel/track', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...payload,
+        anonVisitorHash: getOrCreateAnonVisitorHash(),
+        utmSource: attr.utmSource,
+        utmCampaign: attr.utmCampaign,
+        refCode: attr.refCode,
+      }),
+    });
+  },
+
+  reserveFoundingPrice: (payload: {
+    email: string;
+    priceTier: FoundingPriceTier;
+    profileId?: string;
+    consentAccepted: boolean;
+  }) => {
+    const attr = getStoredAttribution();
+    return apiFetch<{ ok: boolean; priceTier: FoundingPriceTier; reservedAt: string }>(
+      '/api/beta/reserve-price',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          ...payload,
+          utmSource: attr.utmSource,
+          utmCampaign: attr.utmCampaign,
+          refCode: attr.refCode,
+        }),
+      }
+    );
+  },
+
+  getReferralSummary: () =>
+    apiFetch<{ summary: ReferralSummary }>('/api/referrals/me'),
+
+  getAdminFunnel: (adminToken: string) =>
+    apiFetch<{ summary: AdminFunnelSummary }>('/api/admin/funnel', {
+      headers: { 'x-admin-token': adminToken },
     }),
+
+  toggleProfileInternal: (adminToken: string, profileId: string, isInternal: boolean) =>
+    apiFetch<{ ok: boolean; profileId: string; isInternal: boolean }>(
+      '/api/admin/profile-internal',
+      {
+        method: 'POST',
+        headers: { 'x-admin-token': adminToken },
+        body: JSON.stringify({ profileId, isInternal }),
+      }
+    ),
+
+  cleanupInternalBandit: (adminToken: string) =>
+    apiFetch<{ ok: boolean; internalProfileCount: number; removedPersonalScopes: number }>(
+      '/api/admin/cleanup-internal-bandit',
+      {
+        method: 'POST',
+        headers: { 'x-admin-token': adminToken },
+        body: JSON.stringify({}),
+      }
+    ),
 
   createStripeCheckout: (payload: {
     plan: 'monthly' | 'annual';
