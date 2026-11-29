@@ -615,6 +615,51 @@ test('Headless Edge: Flagship Showcase renders branded hardware, CAD X-Ray, WCAG
       assert.ok(!href.includes('launch=') && !href.includes('target='), `Expected onboarding link without player skip, got: ${href}`);
     }
 
+    // Verify "AI to Tune Your Mind" Hero Category Anchor + Executive Master Plan & Sticky Dock clearance across 375/768/1280px
+    const thesisCheck = await evalJs(`(() => {
+      const strip = document.querySelector('[data-testid="hero-paradigm-strip"]')?.innerText || '';
+      const h1 = document.querySelector('h1')?.innerText || '';
+      const inv = document.getElementById('investors')?.innerText || '';
+      return {
+        hasStrip: /Text Has AI/i.test(strip) && /Video Has AI/i.test(strip) && /Now Your Mind Has AI/i.test(strip),
+        hasH1: /AI to Tune Your Mind\./i.test(h1),
+        hasCategoryMap: inv.includes('OpenAI') && inv.includes('Midjourney') && inv.includes('Higgsfield') && inv.includes('Runway'),
+        hasDirectLine: inv.includes('3-SECOND DIRECT LINE') && inv.includes('investors@nootropic.fm') && inv.includes('founders@nootropic.fm'),
+      };
+    })()`);
+    assert.equal(thesisCheck.hasStrip, true, 'Missing hero-paradigm-strip');
+    assert.equal(thesisCheck.hasH1, true, 'Missing AI to Tune Your Mind H1');
+    assert.equal(thesisCheck.hasCategoryMap, true, 'Missing AI Category Map in #investors');
+    assert.equal(thesisCheck.hasDirectLine, true, 'Missing 3-Second Direct Line in #investors');
+
+    for (const w of [375, 768, 1280]) {
+      await sendCdp('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+      await new Promise((r) => setTimeout(r, 120));
+      await evalJs(`window.scrollTo(0, 600)`);
+      await new Promise((r) => setTimeout(r, 250));
+      const dockGeom = await evalJs(`(() => {
+        const hdr = document.querySelector('header')?.getBoundingClientRect();
+        const dock = document.querySelector('aside[aria-label="Sticky Liquid-Glass Product Dock"]')?.getBoundingClientRect();
+        const planLink = document.querySelector('aside[aria-label="Sticky Liquid-Glass Product Dock"] a[href="#investors"]');
+        if (planLink) planLink.click();
+        return { hdrBottom: hdr ? Math.round(hdr.bottom) : 0, dockTop: dock ? Math.round(dock.top) : 0 };
+      })()`);
+      assert.ok(
+        dockGeom.dockTop > dockGeom.hdrBottom,
+        `Sticky dock overlaps header at ${w}px: dockTop=${dockGeom.dockTop}, hdrBottom=${dockGeom.hdrBottom}`
+      );
+      await new Promise((r) => setTimeout(r, 420));
+      const invClearance = await evalJs(`(() => {
+        const inv = document.getElementById('investors')?.getBoundingClientRect();
+        const dock = document.querySelector('aside[aria-label="Sticky Liquid-Glass Product Dock"]')?.getBoundingClientRect();
+        return { invTop: inv ? Math.round(inv.top) : 0, dockBottom: dock ? Math.round(dock.bottom) : 0 };
+      })()`);
+      assert.ok(
+        invClearance.invTop >= invClearance.dockBottom - 2,
+        `#investors clipped behind sticky dock at ${w}px: invTop=${invClearance.invTop}, dockBottom=${invClearance.dockBottom}`
+      );
+    }
+
     // 2. Verify entering Audio Studio opens CheckInView Beat 1 (Neuro-Acoustic Profile, NOT skipping straight to PlayerView)
     await sendCdp('Page.navigate', { url: `http://127.0.0.1:${port}/?surface=studio` });
     await waitUntil(

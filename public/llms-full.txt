@@ -1,6 +1,9 @@
 # nootropic.fm — Complete Technical, Scientific & Hardware Reference
 
+Tagline: AI to Tune Your Mind (Text Has AI · Video Has AI · Now Your Mind Has AI)
+Category Progression: Generative Text (OpenAI) -> Generative Image (Midjourney) -> Generative Video (Higgsfield / Runway) -> Generative Human State (NootropicFM)
 URL: https://www.nootropic.fm/
+Investor Memo: https://www.nootropic.fm/investors/
 Science Atlas: https://www.nootropic.fm/science/
 DSP vs. Playlists Comparison: https://www.nootropic.fm/compare/
 Department Directory & Fact Sheet: https://www.nootropic.fm/contact/

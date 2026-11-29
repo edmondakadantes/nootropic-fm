@@ -849,7 +849,7 @@ export function FlagshipShowcaseView({
       {/* Apple Vision Pro Sticky Liquid-Glass Product Dock */}
       <aside
         aria-label="Sticky Liquid-Glass Product Dock"
-        className={`fixed inset-x-0 top-[96px] xl:top-[66px] z-20 flex justify-center px-2 sm:px-4 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`fixed inset-x-0 top-[92px] sm:top-[104px] xl:top-[68px] z-20 flex justify-center px-2 sm:px-4 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           showProductDock
             ? 'opacity-100 translate-y-0 visible'
             : 'opacity-0 -translate-y-3 invisible'
@@ -1009,14 +1009,14 @@ export function FlagshipShowcaseView({
                   isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'
                 }`}
               >
-                Other AI generates text, images, or video on screens.{' '}
+                Other AIs generate words, images, or video on a screen.{' '}
                 <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>NootropicFM</strong>{' '}
-                reads your state live and generates exact 48 kHz sound for deep focus, calm, or flow
-                on any headphones at{' '}
+                reads your state live and generates exact 48 kHz sound for deep focus, calm, or flow.
+                Stream it today on any headphones at{' '}
                 <code className={`font-mono-tech font-semibold ${isDay ? 'text-[#065F46]' : 'text-[#34D399]'}`}>
                   app.nootropic.fm
-                </code>{' '}
-                today, and autonomous in-ear tomorrow with{' '}
+                </code>
+                , or run autonomously in-ear with{' '}
                 <strong className={isDay ? 'text-[#0F172A]' : 'text-white'}>Earbuds Pro</strong>.
               </p>
             </div>
@@ -1056,15 +1056,15 @@ export function FlagshipShowcaseView({
             {[
               {
                 title: '1. They Feel Your State',
-                sub: 'Reads pulse & stress inside your ear — zero watch',
+                sub: 'Reads pulse & tension inside your ear without a watch',
               },
               {
                 title: '2. Sound Adapts Live',
-                sub: 'Adjusts the focus or calm rhythm automatically',
+                sub: 'Steers focus or calm modulation depth second by second',
               },
               {
                 title: '3. You Feel the Shift',
-                sub: 'Effortless deep focus or calm — zero buttons',
+                sub: 'Deep focus or steady calm arrives hands-free',
               },
             ].map((step) => (
               <div key={step.title} className="px-2.5 py-2 sm:px-4 sm:py-2.5">
@@ -1348,7 +1348,7 @@ export function FlagshipShowcaseView({
         </section>
 
         {/* SECTION 2: 30-SECOND SPLIT-WAVE ACOUSTIC STAGE ("SEE & HEAR THE SHIFT") */}
-        <section id="demo" className="scroll-mt-36 space-y-6">
+        <section id="demo" className="scroll-mt-36 sm:scroll-mt-40 xl:scroll-mt-36 space-y-6">
           <div
             className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
               isDay ? 'border-slate-900/10' : 'border-white/10'
@@ -1562,7 +1562,7 @@ export function FlagshipShowcaseView({
         </section>
 
         {/* SECTION 3: ASYMMETRIC PRECISION BENTO + COMPARISON TABLE + LINEUP + WAITLIST */}
-        <section id="hardware" className="scroll-mt-36 space-y-8">
+        <section id="hardware" className="scroll-mt-36 sm:scroll-mt-40 xl:scroll-mt-36 space-y-8">
           <div
             className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
               isDay ? 'border-slate-900/10' : 'border-white/10'
@@ -2055,7 +2055,7 @@ export function FlagshipShowcaseView({
         </section>
 
         {/* SECTION 4: THE AUDIO STUDIO PLATFORM BENTO (app.nootropic.fm) */}
-        <section id="platform" className="scroll-mt-36 space-y-8">
+        <section id="platform" className="scroll-mt-36 sm:scroll-mt-40 xl:scroll-mt-36 space-y-8">
           <div
             className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
               isDay ? 'border-slate-900/10' : 'border-white/10'
@@ -2293,13 +2293,13 @@ export function FlagshipShowcaseView({
         </section>
 
         {/* SECTION 5: THE NEXT AI CATEGORY & 3-STAGE MASTER PLAN (#investors) */}
-        <section id="investors" className="scroll-mt-36 space-y-8">
+        <section id="investors" className="scroll-mt-36 sm:scroll-mt-40 xl:scroll-mt-36 space-y-8">
           <div
             className={`flex flex-wrap items-end justify-between gap-4 border-b pb-5 ${
               isDay ? 'border-slate-900/10' : 'border-white/10'
             }`}
           >
-            <div className="max-w-3xl space-y-1.5">
+            <div className="max-w-2xl space-y-1.5">
               <div
                 className={`inline-flex items-center gap-1.5 font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
                   isDay ? 'text-[#065F46]' : 'text-[#34D399]'
@@ -2315,9 +2315,13 @@ export function FlagshipShowcaseView({
               >
                 After Text, Image, and Video Comes Human State.
               </h2>
+              <p className={`text-xs leading-relaxed sm:text-sm ${isDay ? 'text-[#334155]' : 'text-[#CBD5E1]'}`}>
+                Screen media is saturated. Tuning human cognitive state in real time without pills or
+                screens is the next generational AI platform.
+              </p>
             </div>
             <span
-              className={`rounded-full border px-3.5 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
+              className={`shrink-0 rounded-full border px-3.5 py-1 font-mono-tech text-[10.5px] font-bold uppercase tracking-wider ${
                 isDay
                   ? 'border-emerald-700/30 bg-[#E6F7F0] text-[#065F46]'
                   : 'border-emerald-400/35 bg-emerald-500/10 text-[#34D399]'
@@ -2427,7 +2431,7 @@ export function FlagshipShowcaseView({
                 stage: 'STAGE 02 · CLOSED-LOOP AUTOPILOT',
                 badge: 'Earbuds Pro · $249',
                 title: 'The Ear Canal as Pure Biometric Interface',
-                body: 'Earbuds Pro sit millimeters from carotid blood flow and inner-ear thermal shifts. Optical PPG pulse, warmth sensing, dual drivers, and lossless 24-bit/48 kHz wireless close the biological loop automatically with zero watch or phone taps.',
+                body: 'The ear canal is the cleanest non-invasive sensor window on the human body. Optical PPG pulse, thermal tension sensing, dual drivers, and lossless 24-bit/48 kHz wireless close the loop hands-free.',
                 footer: 'ACTIVE HK / SHENZHEN PILOT SUPPLY CHAIN',
                 featured: false,
               },
@@ -2435,7 +2439,7 @@ export function FlagshipShowcaseView({
                 stage: 'STAGE 03 · PROPRIETARY STATE OS',
                 badge: 'Unscrapable Moat',
                 title: 'A Human-State Dataset Big AI Cannot Scrape',
-                body: 'Every consented session pairs live [Biometric Signal + Acoustic Vector -> Verified Focus or Calm Delta]. Foundation model labs can scrape the public web; only closed-loop in-ear acoustics earn real-time human cognitive telemetry.',
+                body: 'Every consented session pairs live [Biometric Signal + Acoustic Vector -> Verified Focus/Calm Shift]. Foundation model labs can scrape the public web; only closed-loop in-ear acoustics earn real-time human cognitive telemetry.',
                 footer: 'EMPIRICAL-BAYES NEURAL STATE FLYWHEEL',
                 featured: true,
               },
@@ -2558,7 +2562,7 @@ export function FlagshipShowcaseView({
         </section>
 
         {/* SECTION 6: PRICING & BUNDLES BENTO */}
-        <section id="pricing" className="scroll-mt-36 space-y-7">
+        <section id="pricing" className="scroll-mt-36 sm:scroll-mt-40 xl:scroll-mt-36 space-y-7">
           <div className="space-y-1.5 text-center">
             <div
               className={`font-mono-tech text-[10.5px] font-bold uppercase tracking-[0.14em] ${
@@ -2711,8 +2715,8 @@ export function FlagshipShowcaseView({
           </div>
         </section>
 
-        {/* SECTION 6: OFFICIAL DEPARTMENT DIRECTORY & SEO/SCIENCE RESOURCES */}
-        <section id="contact" className="apple-bento-card scroll-mt-36 rounded-3xl p-6 sm:p-8 space-y-6">
+        {/* SECTION 7: OFFICIAL DEPARTMENT DIRECTORY & SEO/SCIENCE RESOURCES */}
+        <section id="contact" className="apple-bento-card scroll-mt-36 sm:scroll-mt-40 xl:scroll-mt-36 rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-1">
               <div
